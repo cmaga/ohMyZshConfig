@@ -1265,6 +1265,111 @@ a_filed_follow_up_ticket_is_stored_on_the_order_and_shown_in_status() {
   has "$OUT" '  filed     A  T-10  second' 'second row'
 }
 
+# --- several orders on one ticket ---------------------------------------------------
+
+order_part_numbers_the_parts_sets_the_ticket_and_chains_each_after_the_one_before() {
+  mkline; mkorder A > /dev/null
+  eq "$(k order part A)" A-1 'the first part'
+  eq "$(k order part A)" A-2 'the second part'
+  eq "$(k order part A-2)" A-3 'a part names its own ticket'
+  eq "$(ord A-1 ticket)" A 'ticket on the first part'
+  eq "$(ord A-3 ticket)" A 'ticket on the third part'
+  eq "$(ord A-1 after)" '' 'nothing before the first part'
+  eq "$(ord A-2 after)" '["A-1"]' 'the second waits on the first'
+  eq "$(ord A-3 after)" '["A-2"]' 'the third waits on the second'
+  eq "$(ord A-1 status)" new 'a part starts as an order does'
+}
+
+order_part_takes_the_highest_numbered_part_and_ignores_other_keys() {
+  mkline; mkorder A > /dev/null
+  k order new A-5 > /dev/null; k order new A-fix > /dev/null; k order new A-007 > /dev/null; k order new B-9 > /dev/null
+  eq "$(k order part A)" A-6 'one past the highest number'
+  eq "$(ord A-6 after)" '["A-5"]' 'after the highest part'
+}
+
+order_part_of_a_ticket_with_no_order_takes_the_key_as_the_ticket() {
+  mkline
+  eq "$(k order part T9)" T9-1 'the first part'
+  eq "$(ord T9-1 ticket)" T9 'ticket'
+  eq "$(k order part T9)" T9-2 'the second part'
+}
+
+order_part_takes_the_fields_of_order_new_and_lets_after_be_overridden() {
+  mkline; mkorder A > /dev/null
+  k order part A > /dev/null
+  k order part A recipe=feature 'summary=second CR' 'after=[]' > /dev/null
+  eq "$(ord A-2 recipe)" feature 'recipe'
+  eq "$(ord A-2 summary)" 'second CR' 'summary'
+  eq "$(ord A-2 after)" '[]' 'the caller'"'"'s after replaces the chain'
+  eq "$(ord A-2 ticket)" A 'ticket'
+  OUT=$(k order part A mode=sideways 2>&1); RC=$?
+  eq $RC 1 'a refused field refuses the part'
+  isyes "[[ ! -e $BOOKDIR/orders/A-3.json ]]" 'and leaves no stray order'
+}
+
+order_ticket_prints_the_ticket_an_order_works_under() {
+  mkline; mkorder A > /dev/null; mkorder E epic=T9 > /dev/null; mkorder X epic=T9 ticket=T1 > /dev/null
+  k order part A > /dev/null
+  eq "$(k order ticket A)" A 'a plain order is its own ticket'
+  eq "$(k order ticket A-1)" A 'a part works under its ticket'
+  eq "$(k order ticket E)" T9 'an order that builds an epic works under the epic'
+  eq "$(k order ticket T9)" T9 'found by its epic'
+  eq "$(k order ticket X)" T1 'the ticket field comes before the epic'
+  OUT=$(k order ticket NOPE 2>&1); RC=$?
+  eq $RC 1 'no order'
+  has "$OUT" 'no order NOPE' 'says so'
+}
+
+closing_the_first_of_two_open_parts_comments_on_the_ticket_and_the_last_moves_it() {
+  mkline
+  k order part T > /dev/null; k order part T > /dev/null
+  k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null
+  k order close T-1
+  eq "$(ord T-1 status)" done 'the first part is done'
+  has "$(<$TICKET_LOG)" "comment T Merged: $(prurl 1). Still open on this ticket: T-2." 'the ticket is told what is left'
+  lacks "$(<$TICKET_LOG)" 'move T' 'the ticket stays where it is'
+  k order close T-2
+  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 2)" 'the last part moves it'
+}
+
+the_comment_on_a_ticket_lists_every_other_open_order() {
+  mkline
+  k order part T > /dev/null; k order part T > /dev/null; k order part T > /dev/null
+  k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null
+  k order close T-1
+  has "$(<$TICKET_LOG)" "Still open on this ticket: T-2, T-3." 'both are listed'
+  k order close T-2
+  has "$(<$TICKET_LOG)" "comment T Merged: $(prurl 2). Still open on this ticket: T-3." 'one is left'
+  lacks "$(<$TICKET_LOG)" 'move T' 'still no move'
+}
+
+a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
+  mkline
+  k order part T > /dev/null; k order part T > /dev/null; k order part T > /dev/null
+  k order set T-2 status=86 reason=dropped > /dev/null; k order set T-3 status=done > /dev/null
+  k order set T-1 pr=$(prurl 1) > /dev/null
+  k order close T-1
+  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 1)" 'the ticket moves'
+  lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
+}
+
+an_open_order_on_another_ticket_does_not_hold_the_move() {
+  mkline; mkorder OTHER > /dev/null
+  k order part T > /dev/null
+  k order set T-1 pr=$(prurl 1) > /dev/null
+  k order close T-1
+  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 1)" 'the ticket moves'
+}
+
+a_catering_orders_epic_moves_while_its_deployments_are_open() {
+  mkline
+  mkorder C recipe=catering epic=E1 pr=$(prurl 1) > /dev/null
+  mkorder D mode=manual catering=E1 > /dev/null
+  k order close C
+  has "$(<$TICKET_LOG)" "move E1 merged Merged: $(prurl 1)" 'the epic moves'
+  lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
+}
+
 # --- handoff ------------------------------------------------------------------------
 
 handoff_only_opens_the_worktree_in_a_new_window() {

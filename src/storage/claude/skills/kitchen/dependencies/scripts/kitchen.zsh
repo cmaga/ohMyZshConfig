@@ -5,7 +5,7 @@
 #
 # State lives in ~/.claude-artifacts/workflows/kitchen/<slug>/ (user lifecycle):
 #   line.json          project path, capacity, and the unlock thresholds guided_after and auto_after
-#   orders/<KEY>.json  one order per ticket
+#   orders/<KEY>.json  one order per PR; its ticket field names the tracker ticket it works under, its own key when absent
 #   catches.tsv        date key taster class note source
 #   promoted.tsv       class ticket time
 #   due.tsv            class due count: each class the catch-up lists until a promotion answers it
@@ -26,6 +26,8 @@
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
 #   kitchen order new KEY [field=value...]   create an order in the current project
+#   kitchen order part KEY [field=value...]  create the next order on KEY's ticket T in this project, T-<n>, after the previous part unless after= is given; prints its key
+#   kitchen order ticket KEY                 the tracker ticket the order works under: its ticket field, else its epic, else its key
 #   kitchen order set KEY field=value...     update fields
 #   kitchen order claim KEY                  mark the order as worked by this session; refused while another holds it; an auto order becomes guided, except at the skeleton or calls stage
 #   kitchen order next MODE                  key of the project's oldest ready order of that mode (co-write or guided)
@@ -35,7 +37,7 @@
 #   kitchen order verdict KEY WORD NOTES [REASON...]  record PASS, PASS+NOTES, or FAIL for the change checked out here; each REASON is a Questions that hold a PR question that holds
 #   kitchen order gated KEY                  record the change the quality gate passed; run in the order's worktree
 #   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; on a workspace line COMMIT is HEAD
-#   kitchen order close KEY                  mark the order done and move its ticket with the merged moment
+#   kitchen order close KEY                  mark the order done and move its ticket with the merged moment; while another order on the ticket is open, comment on it instead
 #   kitchen order list [STATUS]              this project's orders, or those with that status
 #   kitchen order transcript KEY [--conversation]  path of the order's last session transcript; --conversation prints only what the user and the session said
 #   kitchen decide KEY "decision: why" EVIDENCE [--chef kept|changed]  log a call made without the user, with what backs it; --chef logs one the user made, and whether they kept the recommendation
@@ -110,6 +112,13 @@ need_order() { # KEY: path of its order, or die
 orders_json() { # SLUG: every order in the line as one JSON array
   local -a f=( $BOOK/$1/orders/*.json(N) )
   if (( $#f )); then jq -s . $f; else print '[]'; fi
+}
+
+# An order works under one tracker ticket: its ticket field, else the epic it builds, else its own key.
+TICKET_OF='def ticket_of: .ticket // .epic // .key;'
+
+order_ticket() { # ORDER-FILE: the tracker ticket the order works under
+  jq -r "$TICKET_OF ticket_of" $1
 }
 
 jq_write() { # FILE FILTER [jq args...]: rewrite a JSON file atomically
@@ -322,6 +331,18 @@ order_new() { # SLUG KEY [field=value...]
   return 0
 }
 
+order_part() { # KEY [field=value...]: create the next order on KEY's ticket T in the current project, T-<n> with n one past the highest part, after the previous part; prints its key
+  local slug; slug=$(slug_here) || exit 1
+  local f=$(order_file $1) t=$1 last
+  [[ -n $f ]] && t=$(order_ticket $f)
+  last=$(orders_json $slug | jq -r --arg t $t '[.[].key | select(startswith($t + "-")) | .[($t | length) + 1:] | select(test("^[1-9][0-9]*$")) | tonumber] | max // 0')
+  local -a after=()
+  # a field the caller passes comes later in order_new, so it replaces these
+  (( last )) && after=("after=[\"$t-$last\"]")
+  order_new $slug $t-$(( last + 1 )) "ticket=$t" $after "${@:2}"
+  print -- $t-$(( last + 1 ))
+}
+
 decide() { # KEY DECISION EVIDENCE [--chef kept|changed]: a call made without the user, with what backs it; --chef logs a call the user made at the chef's table, and whether they kept the recommendation
   local f; f=$(need_order $1) || exit 1
   local d e took=
@@ -394,7 +415,7 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   print -- ok
 }
 
-close_order() { # KEY: mark the order done and move its ticket (catering's epic) with the merged moment
+close_order() { # KEY: mark the order done and move its ticket (catering's epic) with the merged moment, or only comment while another order on the ticket is open
   local f; f=$(need_order $1) || exit 1
   # a catering order that was its own deployment goes back to its wrap-up, which needs the documents in its worktree
   if [[ $(jq -r '.catering // ""' $f) == $1 && $(jq -r .recipe $f) != catering ]]; then
@@ -407,9 +428,14 @@ close_order() { # KEY: mark the order done and move its ticket (catering's epic)
     print -- "$1: its deployment merged; wrap it up with /kitchen cook $1"
     return 0
   fi
-  local project=$(jq -r .project ${f:h:h}/line.json) ticket=$(jq -r '.epic // .key' $f)
+  local project=$(jq -r .project ${f:h:h}/line.json) ticket=$(order_ticket $f)
   local pr=$(jq -r '.pr // empty' $f)
-  if ! ( cd $project && $TICKET move $ticket merged "Merged: ${pr:-investigation answered}" < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
+  local open=$(orders_json ${f:h:h:t} | jq -r --arg k $(jq -r .key $f) --arg t $ticket "$TICKET_OF"'
+    map(select(ticket_of == $t and .key != $k and .status != "done" and .status != "86") | .key) | join(", ")')
+  if [[ -n $open ]]; then
+    ( cd $project && $TICKET comment $ticket "Merged: ${pr:-investigation answered}. Still open on this ticket: $open." < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ) \
+      || notice ${f:h:h} "could not comment on $ticket; see log/ticket.log"
+  elif ! ( cd $project && $TICKET move $ticket merged "Merged: ${pr:-investigation answered}" < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
     notice ${f:h:h} "could not move $ticket with the merged moment; see log/ticket.log"
   fi
   # a catering order's mode is only the default, so its docs PR unlocks nothing
@@ -832,6 +858,8 @@ order_cmd() {
   case ${1:-} in
     get) f=$(need_order ${2:?KEY}) || exit 1; cat $f ;;
     new) shift; local slug; slug=$(slug_here) || exit 1; order_new $slug "$@" ;;
+    part) order_part ${2:?KEY} "${@:3}" ;;
+    ticket) f=$(need_order ${2:?KEY}) || exit 1; order_ticket $f ;;
     set) shift; order_set "$@" ;;
     claim) claim ${2:?KEY} ;;
     next) order_next ${2:?MODE} ;;
@@ -865,7 +893,7 @@ order_cmd() {
     close) close_order ${2:?KEY} ;;
     list) order_list ${2:-} ;;
     transcript) transcript ${2:?KEY} ${3:-} ;;
-    *) die "order get|new|set|claim|next|base|pr|verify|verdict|gated|approve|close|list|transcript" ;;
+    *) die "order get|new|part|ticket|set|claim|next|base|pr|verify|verdict|gated|approve|close|list|transcript" ;;
   esac
 }
 
