@@ -47,7 +47,7 @@ Adds to [serve](../../commands/serve/serve.md) steps 2, 3, 5, 6, and 7.
 - **Step 3, reading code.** A package the reading needs that `<ws>/src` lacks is checked out with `brazil ws use -p <Pkg>` at `<ws>`. Read another branch with `git -C <ws>/src/<Pkg> show origin/<branch>:<path>`, never by switching the parent checkout.
 - **Step 5, the packages.** Name every package whose files the agreed scope touches, as far as step 3's reading shows, each by its Brazil package name. Cook step 10 adds one found later.
 - **Step 5, the version set and each base.** The package's release summary, `https://code.amazon.com/packages/<Pkg>/releases`, lists the version sets that consume each major version. Pick the one version set the ticket's product runs in. `brazil vs print --versionSet <set>` gives the package's version in it. That version's page, `https://code.amazon.com/packages/<Pkg>/releases/<version>`, read with `ReadInternalWebsites`, names the branch the build came from, and that branch is the package's base. Never default a base to `mainline`, since one order can mix bases.
-- **Step 5, the recipe.** Never pick `catering`. Its staged review needs `kitchen.zsh stage`, which refuses this line, so tell the user when only catering fits. Packages that need two version sets make the ticket a `multi-phase-plan`, with one child ticket and order per version set, each `after` the one before. An order has one worktree and one CR.
+- **Step 5, the recipe.** Never pick `catering`. Its staged review needs `kitchen.zsh stage`, which refuses this line, so tell the user when only catering fits. Packages that need two version sets make the ticket a `multi-phase-plan`, with one part per version set on the same ticket, each `after` the one before. An order has one worktree and one CR.
 - **Step 6.** Send the version set and each base with the recipe, each with the release page lines that settle it. A base or version set the page does not settle is the user's call, asked here.
 - **Step 7.** Write the two fields with the rest of the order:
 
@@ -125,5 +125,5 @@ Adds to [merge](../../commands/cook/recipes/merge.md) and [follow a PR](../../co
 
 - `kitchen.zsh stage`, so `catering` and its staged review. It refuses this line.
 - `EnterWorktree`, until it is shown to accept a package worktree and still leave the others writable.
-- A ticket whose packages need two version sets in one order. It becomes a multi-phase plan, as [Intake](#intake) step 5 says.
+- A ticket whose packages need two version sets in one order. It becomes a multi-phase plan with a part per version set, as [Intake](#intake) step 5 says.
 - `/kitchen taste` on a branch outside an order, since `kitchen.zsh each` needs an order's packages and bases.

@@ -12,7 +12,7 @@ Contents: steps 1 to 7, Verification, Verify skill, the plan skeleton.
 4. Copy the skeleton below into the plan file and fill every placeholder. Unless the user names a path, write the file to `.claude-artifacts/workflows/kitchen/<slug>-plan.md` in the working tree, after keeping that directory out of git: `F="$(git rev-parse --git-common-dir)/info/exclude"; grep -qxF '.claude-artifacts/' "$F" || echo '.claude-artifacts/' >> "$F"`. In that path `<slug>` is the order's key, or a short kebab-case name for the work without an order. Keep every heading and every sub-block in the order shown. One section per PR. One PR is one change with its own evidence (the [sequence verifiable units](../../../dependencies/principles/sequence-verifiable-units.md) principle).
 5. Write under the [technical writing](../stations/technical-writing.md) station in full, then the [unslop](../stations/unslop.md) station. The body is one Diátaxis mode, how-to. Appendices hold explanation and reference. Each heading states the task or the finding. No long dashes. No mid-sentence colons.
 6. Run `node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <plan.md>` and fix every line it prints (the [encode lessons in structure](../../../dependencies/principles/encode-lessons-in-structure.md) principle).
-7. Hand back. Post the plan path and the script's output. With an order, the user's agreement at intake was the go: attach the plan to the ticket through the `ticket-provider` skill, run the plan's File the tickets boxes, then `kitchen.zsh order close <KEY>`. Each ticket filed enters the line when the user takes it, so a call in it is put to them at intake.
+7. Hand back. Post the plan path and the script's output. With an order, the user's agreement at intake was the go: attach the plan to the ticket through the `ticket-provider` skill, run the plan's Open the orders boxes, then `kitchen.zsh order close <KEY>`. Each part, and each ticket filed, enters the line when the user takes it, so a call in it is put to them at intake.
 
 **Verification.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked (the [prove it works](../../../dependencies/principles/prove-it-works.md) principle). That sentence is the verification rule. Every verification block opens with it. The live block is mandatory. Ten lanes at the PR head drive the real surface through the project's verify skill, per the [swarm](../stations/swarm.md) station, on the verify role. Each lane is one box with a concrete scenario, the screenshot it saves, and its pass predicate. One lane is the **Regression lane against trunk.** It runs the same load-bearing scenario on trunk and head. If trunk does not have the feature, the lane records that fact and gates the behavior the diff adds plus the end state the user waits for instead of inventing a trunk result. The perf gate is dual-sided. Trunk and head must both produce the named metric. If trunk lacks the feature, also isolate the work the diff adds and set an absolute budget for that work plus the end-to-end state the user waits for. Do not claim a ratio between unlike scenarios. The perf block names the metric, the interleaved probe, the trunk baseline measured first, and the rule with the number that fails. A PR that changes an interaction is review-gated. The user reviews it with screenshots and a video before merge, so its order carries `review=true`. A PR that changes no interaction writes `**Review gate.** None. <PR id> is not review-gated.` and no boxes under it.
 
@@ -27,19 +27,20 @@ Contents: steps 1 to 7, Verification, Verify skill, the plan skeleton.
 
 One box is one unit of work. Every box names the evidence that checks it. A nested box is a sub-step of the box above it. Check a box only when its evidence exists, a file, a log line, a screenshot, a test run, or a SHA. The body is a how-to. The appendices explain and record.
 
-Each PR section becomes one ticket and one order, worked through the kitchen skill's `cook` command. <Which PR ids are review-gated and wait for the user before merge.>
+Each PR section becomes one order on this ticket, worked through the kitchen skill's `cook` command. A section that ships in a later release than the rest gets its own ticket. <Which PR ids are review-gated and wait for the user before merge.>
 
 Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
 ## Program checklist
 
-### File the tickets
+### Open the orders
 
-- [ ] On the go, file one ticket per PR section through the `ticket-provider` skill. Its summary is the section's heading, and its description is the section.
-- [ ] Link each ticket to every ticket it depends on with an "is blocked by" link, per this dependency graph.
+- [ ] On the go, open one part per PR section with `kitchen.zsh order part <KEY> summary=@<file> intent=@<file>`, its summary the section's heading and its intent the section. It prints the part's key, `<ticket>-<n>`.
+- [ ] File a section that ships in a later release as its own ticket through the `ticket-provider` skill instead, its summary the section's heading and its description the section. Link it "is blocked by" every ticket it depends on.
+- [ ] Order the parts per this dependency graph. `order part` chains each part `after` the one before; pass `after=@<file>` where the graph differs.
   - [ ] <PR id> and <PR id> are independent and first.
   - [ ] <PR id> after <PR id>.
-- [ ] Open no order for the tickets. Each enters the line when the user takes it, and intake with them holds one while an open ticket blocks it.
+- [ ] Hold each part at `new`. It enters the line when the user takes it, and intake with them sets its recipe, mode, and review flag.
 - [ ] Hold the file boundaries. <PR id or class> touches only `<glob>`. Each order's `station` lists them.
 - [ ] Hold the review gate. <PR ids> change an interaction. Their orders get `review=true` at intake, so they wait for the user's review with screenshots and a video before merge.
 
@@ -53,7 +54,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 ### Verdict and merge, for every PR
 
-- [ ] Each ticket's Verify blocks are its order's done-when. The quality gate runs them at the PR head, the live lanes in parallel per the swarm station, by agents that did not write the code.
+- [ ] Each PR section's Verify blocks are its order's done-when. The quality gate runs them at the PR head, the live lanes in parallel per the swarm station, by agents that did not write the code.
 - [ ] A full set of lanes runs once, at the code-ready head. Another full set runs only for new behavior, a redesign, or a large new diff. A rebase, a merge-conflict resolution, or a minor fix gets a single verifier at the new head, and a wording-only change gets none. Two or more audit lanes, each with its own focus, read the diff and the receipts and distrust the PR body.
 - [ ] Block a PR only for a problem a run shows at its head, or a doc line the PR made wrong. A failure on trunk behavior in a lane marked `Regression lane against trunk.` is recorded against trunk and does not block the PR. A new head gets a fresh verdict, except for results that stay valid under the patch-id rule of the kitchen skill's merge recipe.
 - [ ] <Who merges. The order merges once its verdict is clean at its head, or waits for the user's approval when review-gated.>

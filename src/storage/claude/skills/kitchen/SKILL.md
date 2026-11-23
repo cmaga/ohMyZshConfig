@@ -35,6 +35,8 @@ Orders live in `~/.claude-artifacts/workflows/kitchen/<project>/`. Read and writ
 
 A ticket arrives `new` when the user takes it; intake with them makes it an order (`ready`) with its `mode` and its `review` flag. Only decided work becomes an order. A `catering` order is the exception: it runs with the user and has no mode, its `mode` field is only the default. An `auto` order starts from `ready` on the scheduler's next pass, any other when the user runs `next` or takes it again. From `ready` it runs through `cooking` (a session holds it), `pr-open`, and `done`, and stops only where its design raises a call that is the user's ([the chef's table](commands/cook/stations/chefs-table.md)) or where its PR, with its verdict, waits for them. `86` means dropped or parked, with its `reason`; `kitchen.zsh signoff <KEY> @<file>` brings a dropped order back. `kitchen.zsh modes` prints the modes the project has unlocked: every project starts with co-write only; guided unlocks after `guided_after` merged co-write orders (3), and auto after `auto_after` merged guided ones (5). A mode stays locked while the one below it is, and an order counts only if its mode was unlocked when it merged; `kitchen.zsh line set <slug> guided_after=<n>` changes one.
 
+An order is one PR, and a ticket can carry several: a multi-phase plan opens each of its PRs as a part, `kitchen.zsh order part <KEY>`, keyed `<ticket>-<n>` and `after` the part before it. The ticket moves to `merged` only when its last open order merges; each earlier merge comments on it instead. A part ships in the ticket's release; work for a later release gets its own ticket.
+
 The scheduler judges a session by its side effects: an order update or a commit in its worktree. One that shows neither for too long is stopped and retried by cause. So after each recipe step you finish, run `kitchen.zsh order set <KEY> "step=<n> <step name>"`.
 
 ## Workspace types
@@ -142,7 +144,7 @@ Never deploy to production, except a mitigation the user said go to in [fire](co
 
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an approach, reply with your real judgment. Decline or push back when it doesn't earn its place.
 
-Reach the ticket tracker only through the `ticket-provider` skill and PRs only through the `git-provider` skill, so no step names a tracker or a host. `ticket.zsh` in any step is `~/.claude/skills/ticket-provider/dependencies/scripts/ticket.zsh`. Every ticket change carries a comment saying why.
+Reach the ticket tracker only through the `ticket-provider` skill and PRs only through the `git-provider` skill, so no step names a tracker or a host. `ticket.zsh` in any step is `~/.claude/skills/ticket-provider/dependencies/scripts/ticket.zsh`. An order's ticket is what `kitchen.zsh order ticket <KEY>` prints: pass that to every `ticket.zsh` call and as the `git-provider` skill's `{ticketId}`, never a part's own key. Every ticket change carries a comment saying why.
 
 ## Subagents
 

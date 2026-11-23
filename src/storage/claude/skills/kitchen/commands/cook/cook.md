@@ -34,7 +34,7 @@ A `catering` order is the standing case: its plan, spec, and implementation plan
    - **Merged**: `kitchen.zsh order close <KEY>`, and end.
    - **Closed without merging**: someone decided against it. With the user here, ask whether to work it again. Headless, closing it was the decision: `kitchen.zsh order set <KEY> status=86 "reason=PR closed without merging: <url>"` and end. To work it again, `kitchen.zsh order set <KEY> pr=` and carry on.
 8. **Open the task list** with the recipe's steps verbatim, per [SKILL.md](../../SKILL.md#recipes), or the order's `steps` when its recipe is `bespoke`. When the task tools do not load, note each step's start and finish in prose.
-9. **Claim the ticket** through the `ticket-provider` skill (`ticket.zsh claim <KEY>`, which assigns it to the user and moves it with the `start` moment), unless `ticket.zsh holder <KEY>` prints `me` and the ticket is already at or past that moment.
+9. **Claim the ticket** through the `ticket-provider` skill (`ticket.zsh claim <ticket>`, which assigns it to the user and moves it with the `start` moment), unless `ticket.zsh holder <ticket>` prints `me` and the ticket is already at or past that moment. `<ticket>` is what `kitchen.zsh order ticket <KEY>` prints.
 
 ## Working
 

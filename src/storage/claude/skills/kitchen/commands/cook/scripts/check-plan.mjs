@@ -16,13 +16,13 @@ const SUB_BLOCKS = [
 	"Review gate.",
 	"Merge.",
 ];
-const PROGRAM_H3 = ["File the tickets", "PR mechanics", "Verdict and merge", "Boot recipe"];
-const PROGRAM_MARKERS = ["`ticket-provider` skill", "is blocked by", "Open no order"];
+const PROGRAM_H3 = ["Open the orders", "PR mechanics", "Verdict and merge", "Boot recipe"];
+const PROGRAM_MARKERS = ["`kitchen.zsh order part", "`ticket-provider` skill", "is blocked by", "Hold each part at `new`"];
 const HOW_TO_READ_MARKERS = [
 	"One box is one unit of work",
 	"names the evidence",
 	"Check a box only when its evidence exists",
-	"one ticket and one order",
+	"one order on this ticket",
 	RULE,
 ];
 const PERF_ITEMS = ["Metric.", "Probe.", "Baseline.", "Rule."];

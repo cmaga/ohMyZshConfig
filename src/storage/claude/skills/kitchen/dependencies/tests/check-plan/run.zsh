@@ -53,7 +53,7 @@ Nothing here.
 
 ## Program checklist
 
-### File the tickets
+### Open the orders
 
 - [ ] Nothing.
 
