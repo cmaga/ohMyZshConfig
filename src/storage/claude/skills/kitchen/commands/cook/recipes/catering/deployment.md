@@ -1,6 +1,6 @@
 # Deployment
 
-One deployment of a catering order: its skeleton with the user, its phases in the order's mode, the check of the whole, and one PR that waits for the user. The order carries `catering` (the epic), `docs`, `deployment` (its number), and `stage`. It follows this file in place of its recipe's steps, after [cook](../../cook.md) steps 5 to 7 and 9 (its worktree, a pickup, an existing PR, the ticket). Before the first step, read its section of `<docs>/implementation-plan.md`, every DEC its tasks cite, and the spec's sections for the parts on its Touches line, and hold the code to them.
+One deployment of a catering order: its skeleton with the user, its phases in the order's mode, the check of the whole, and one PR that waits for the user. The order carries `catering` (the epic, or its own key when the plan has one deployment), `docs`, `deployment` (its number), and `stage`. It follows this file in place of its recipe's steps, after [cook](../../cook.md) steps 5 to 7 and 9 (its worktree, a pickup, an existing PR, the ticket). Before the first step, read its section of `<docs>/implementation-plan.md`, every DEC its tasks cite, and the spec's sections for the parts on its Touches line, and hold the code to them.
 
 ## The skeleton
 
@@ -39,6 +39,8 @@ The user writes the bodies in VS Code, phase by phase, and may change the skelet
 ## After the merge
 
 Whichever session confirms this deployment merged (the user's review session once the merge recipe lands it, or the one where the user says they merged a manual one) runs `kitchen.zsh order close <KEY>`, then carries on:
+
+- **The order is its own deployment** (its `catering` is its own key): skip the close. Run `kitchen.zsh order set <KEY> recipe=catering stage=building pr=`, and follow [wrap-up](wrap-up.md) in this worktree.
 
 - **Deployments still wait**: say that the next one starts with `take <ITS KEY>`, and end.
 - **This was the last**: the catering order's wrap-up starts now, in this session. `kitchen.zsh order get <the order's catering>` prints the catering order; claim it with `kitchen.zsh order claim <its key>`, `ExitWorktree`, then `EnterWorktree` with path `.claude/worktrees/<its key>`, and follow [wrap-up](wrap-up.md).

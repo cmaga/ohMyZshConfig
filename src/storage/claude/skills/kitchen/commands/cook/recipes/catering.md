@@ -16,7 +16,7 @@ Find where it stands from the order's `stage` and its PR (the order's `pr`, or o
 | `building` | merged | `kitchen.zsh order close <KEY>`, and end. |
 | any | closed without merging | Ask the user whether to work it again. If so, run `kitchen.zsh order set <KEY> pr=` and go on as for no PR. |
 
-A deployment order carries `catering`, the epic's key, and follows [deployment](catering/deployment.md).
+A deployment order carries `catering`, the epic's key, and follows [deployment](catering/deployment.md). When the plan has one deployment there is no epic and no deployment ticket: the catering order is the deployment, its `catering` its own key and its `recipe` the deployment's until its PR merges ([implementation](catering/implementation.md) step 9).
 
 ## Talking to the user
 
