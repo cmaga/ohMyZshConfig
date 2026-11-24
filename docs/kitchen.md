@@ -94,7 +94,7 @@ The server reads a ticket, checks it against the code (still a problem? already 
 - **Review** is set when any line of the done-when is something only you can judge, such as look and feel. "The page loads with no error, and errored before the fix" needs no review.
 - **The review queue** is where a ticket waits when it needs a call only you can make before it becomes an order: whether to do it, how, what instead, and how it will look. An order is decided work and runs end to end.
 - **No bounce.** A call that comes up while cooking is the cook's: decided, logged, and flagged on the PR when you would want to see it. Only a decided premise that proves impossible withdraws the order back to the review queue.
-- **Not every customer is served.** The server closes stale tickets and rewrites wrong ones in the tracker itself, with a comment saying why.
+- **Not every customer is served.** The server closes stale tickets on your word. Nothing goes to the tracker that you have not read and approved.
 - **Shallow rail.** The server takes orders in priority order only until the rail has a few queued, so placeholder tickets at the bottom of the backlog cost nothing.
 - **1:1 with tickets.** An order the kitchen creates for itself (a promotion, below) files its ticket first.
 

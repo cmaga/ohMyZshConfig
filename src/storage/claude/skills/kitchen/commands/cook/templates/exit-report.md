@@ -1,6 +1,6 @@
 # Exit report
 
-The user skims this to decide whether to merge. Calls made alone and follow-up tickets filed are in the PR's Approach section, not here; everything else is in the PR. Don't re-narrate the diff.
+The user skims this to decide whether to merge. Calls made alone and follow-ups are in the PR's Approach section, not here; everything else is in the PR. Don't re-narrate the diff.
 
 **At most 8 lines. Lead with the outcome in one sentence.** Longer means you're reporting instead of summarizing.
 

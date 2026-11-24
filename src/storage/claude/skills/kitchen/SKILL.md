@@ -123,14 +123,16 @@ Read the principle's file in full before you apply it. Each entry says when it a
 
 ## Autonomy
 
-**Just do it.** Reversible work and actions inside the order proceed without asking: commits and pushes to its own branch, ticket comments and moves, the PR, kicking off evals, any MCP tool that reads.
+**Just do it.** Reversible work and actions inside the order proceed without asking: commits and pushes to its own branch, ticket moves, the PR, kicking off evals, any MCP tool that reads.
+
+**Nothing external-facing is posted unless the user has seen it and approved it.** No ticket comment, no ticket filed or edited, and no reply on a PR goes out on its own. With the user here, show them the exact text and post it only on their go. A headless session posts none of it, and puts what it would have posted in its reply or the PR description.
 
 **The user's calls are made before the work is built.** Intake puts the first ones to them: whether to do the work, its scope, its recipe, its mode, and whether its PR waits for them ([serve](commands/serve/serve.md)). Once the design exists, the [chef's table](commands/cook/stations/chefs-table.md) station puts the design calls that are theirs to them, and an order with nobody there waits for their answer. Every other call that comes up while cooking is yours. In a `co-write` or `guided` session the user is there to ask. Apart from a call that is theirs, an `auto` order never waits on them: it reaches its PR, except where it cannot run at all and parks instead: a missing tool (the Playwright setup in [taste](commands/taste/taste.md) step 2), a bug it cannot reproduce headless ([bug fix](commands/cook/recipes/bug-fix.md) step 1), or three failed sessions. Two things are never yours:
 
 - an irreversible step beyond the order's own branch: deleting data the order did not create, force-pushing any other branch, or messaging anyone outside the ticket and the PR. An `auto` order never takes it, and its PR says so;
 - overturning what the user decided.
 
-**The design route.** A review finding classed Design, or a product call a review turns up once the code exists, goes in `auto` to the escalation agent, which decides, and the PR waits for review; in `co-write` or `guided` it is asked of the user ([left for you](commands/cook/stations/left-for-you.md)). A better design than the decided one, or a change to what the ticket says to keep, is never made in `auto`: build the decided one, file the alternative as a follow-up ticket (`kitchen.zsh filed`), and cite it in the PR. In `co-write` or `guided`, ask the user. The ticket reads cold: what the ticket is for, what was decided, the alternative and who found it, and your recommendation.
+**The design route.** A review finding classed Design, or a product call a review turns up once the code exists, goes in `auto` to the escalation agent, which decides, and the PR waits for review; in `co-write` or `guided` it is asked of the user ([left for you](commands/cook/stations/left-for-you.md)). A better design than the decided one, or a change to what the ticket says to keep, is never made in `auto`: build the decided one, and write the alternative in the PR description under Approach as a follow-up for the user to file. In `co-write` or `guided`, ask the user. The follow-up reads cold: what the ticket is for, what was decided, the alternative and who found it, and your recommendation.
 
 Never deploy to production, except a mitigation the user said go to in [fire](commands/fire/fire.md). Merging is allowed; a merge that triggers the project's own auto-deploy is the project's choice.
 
@@ -144,7 +146,7 @@ Never deploy to production, except a mitigation the user said go to in [fire](co
 
 **No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an approach, reply with your real judgment. Decline or push back when it doesn't earn its place.
 
-Reach the ticket tracker only through the `ticket-provider` skill and PRs only through the `git-provider` skill, so no step names a tracker or a host. `ticket.zsh` in any step is `~/.claude/skills/ticket-provider/dependencies/scripts/ticket.zsh`. An order's ticket is what `kitchen.zsh order ticket <KEY>` prints: pass that to every `ticket.zsh` call and as the `git-provider` skill's `{ticketId}`, never a part's own key. Every ticket change carries a comment saying why.
+Reach the ticket tracker only through the `ticket-provider` skill and PRs only through the `git-provider` skill, so no step names a tracker or a host. `ticket.zsh` in any step is `~/.claude/skills/ticket-provider/dependencies/scripts/ticket.zsh`. An order's ticket is what `kitchen.zsh order ticket <KEY>` prints: pass that to every `ticket.zsh` call and as the `git-provider` skill's `{ticketId}`, never a part's own key.
 
 ## Subagents
 

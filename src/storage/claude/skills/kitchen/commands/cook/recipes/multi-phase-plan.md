@@ -36,7 +36,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 ### Open the orders
 
 - [ ] On the go, open one part per PR section with `kitchen.zsh order part <KEY> summary=@<file> intent=@<file>`, its summary the section's heading and its intent the section. It prints the part's key, `<ticket>-<n>`.
-- [ ] File a section that ships in a later release as its own ticket through the `ticket-provider` skill instead, its summary the section's heading and its description the section. Link it "is blocked by" every ticket it depends on.
+- [ ] File a section that ships in a later release as its own ticket through the `ticket-provider` skill instead, once the user has read and approved its text, its summary the section's heading and its description the section. Link it "is blocked by" every ticket it depends on.
 - [ ] Order the parts per this dependency graph. `order part` chains each part `after` the one before; pass `after=@<file>` where the graph differs.
   - [ ] <PR id> and <PR id> are independent and first.
   - [ ] <PR id> after <PR id>.

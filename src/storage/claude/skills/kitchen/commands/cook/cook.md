@@ -40,10 +40,10 @@ A `catering` order is the standing case: its plan, spec, and implementation plan
 
 10. **Follow the recipe.** After each step you finish, run `kitchen.zsh order set <KEY> "step=<n> <step name>"`; the scheduler reads it as progress, and the next session as where you stopped. While you work:
     - Keep the order's `station` current (`kitchen.zsh order set <KEY> station=@<file>`, a JSON array) as you learn which files it touches, since the scheduler keeps other orders off them.
-    - When the approach departs from the ticket, comment what changed and why on the ticket.
+    - When the approach departs from the ticket, say what changed and why in the PR description under Approach.
     - Commit often: a session can die at any moment, and the next one resumes from the branch. The [open a PR](recipes/open-a-pr.md) recipe folds the branch into one commit.
     - A change to something other code reads (an endpoint, signature, schema, shared validator, wire format, database column, config key, or flag) goes through the [blast radius](stations/blast-radius.md) station before it is done.
-11. **A recipe that ships a change ends in the [open a PR](recipes/open-a-pr.md) recipe**, which holds the gate, opens the PR, and hands on to [merge](recipes/merge.md). A recipe whose deliverable is an answer (investigation, the forensics recipes, prototype) ends the session itself. An investigation ends in its answer and the tickets it files.
+11. **A recipe that ships a change ends in the [open a PR](recipes/open-a-pr.md) recipe**, which holds the gate, opens the PR, and hands on to [merge](recipes/merge.md). A recipe whose deliverable is an answer (investigation, the forensics recipes, prototype) ends the session itself. An investigation ends in its answer and the follow-ups it lists.
 
 ## A co-write order
 

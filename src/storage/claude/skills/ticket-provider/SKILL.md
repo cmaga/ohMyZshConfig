@@ -16,7 +16,7 @@ Shell variables do not survive between Bash calls: start every command with that
 ## Critical Rules
 
 - **Reach the tracker only through `$T`.** Use `$T raw ...` for an operation the interface lacks, never the provider's CLI directly: `$T` is what finds the project's config, and a bare CLI files against whichever tracker it was set up for last.
-- **Every change carries a comment saying why.** A move takes its comment as an argument; a field edit through `raw` is followed by `$T comment`.
+- **Post nothing the user has not seen and approved.** A move or a field edit carries no comment. A comment, a move's `BODY`, a filed ticket, and an edit to a ticket's text go out only once the user has read and approved the text.
 
 ## Config
 
@@ -43,11 +43,11 @@ No config means the project was never set up: stop and run setup in the provider
 | The ready queue | `$T ready [N]` |
 | Find duplicates or related work | `$T search "TEXT" [N]` |
 | Start work | `$T claim KEY` (assigns to the user, moves with `moments.start`) |
-| Move it | `$T move KEY MOMENT BODY`, MOMENT one of `start`, `review`, `merged`; to take a ticket yourself use `claim`, which also assigns it |
+| Move it | `$T move KEY MOMENT [BODY]`, `BODY` posted as a comment only when given, MOMENT one of `start`, `review`, `merged`; to take a ticket yourself use `claim`, which also assigns it |
 | Comment | `$T comment KEY BODY` |
 | File one | `$T template` first, then `$T create "TITLE" BODY [--parent KEY] [--type TYPE]`, which prints the new key |
 | Relate two | `$T link KEY OTHER` |
-| Attach a file | `$T attach KEY FILE`; exit 3 means the provider has none, so post the content as a comment |
+| Attach a file | `$T attach KEY FILE`; exit 3 means the provider has none |
 | Link to it | `$T url KEY` |
 
 When `$T template` prints a template (`.claude/ticket-provider/ticket-template.md`), write the title and body in its shape, every section it marks required filled. Keep a ticket problem- and outcome-oriented: enough context that anyone can tell what needs doing, with the implementation left to whoever does it unless the user chose one. Relate tickets with `link`; a key in a description does not relate them.

@@ -29,7 +29,7 @@ For each phase after the skeleton, in order, and each `Remove` phase before it:
 
 ## Ready for review
 
-1. **Check the whole.** Every coverage row this deployment's tasks owe is delivered by its code and a passing test, per the [done-when](../../../taste/done-when.md) command. A gap in its own work is fixed here; a gap the size of a part becomes a follow-up ticket per the [left for you](../../stations/left-for-you.md) station, cited in the PR. The last deployment, the one no other deployment of the epic waits on, also checks every FR and NFR in the spec, and shows by a run that the problem the plan opened with no longer happens.
+1. **Check the whole.** Every coverage row this deployment's tasks owe is delivered by its code and a passing test, per the [done-when](../../../taste/done-when.md) command. A gap in its own work is fixed here; a gap the size of a part becomes a follow-up in the PR description, per the [left for you](../../stations/left-for-you.md) station. The last deployment, the one no other deployment of the epic waits on, also checks every FR and NFR in the spec, and shows by a run that the problem the plan opened with no longer happens.
 2. **Open the PR** per [open a PR](../open-a-pr.md), which keeps its commit per phase, leaves the vault to wrap-up, and gets the verdict through the merge recipe. Its What and why says what users can now do; its Proof gives the deployment's proof as what to try. The PR always waits for the user, who reviews it staged per [the user's review](../merge.md#the-users-review).
 
 ## After the merge

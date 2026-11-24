@@ -611,7 +611,8 @@ a_merged_pr_closes_the_order_and_clears_its_worktree() {
   setpr 7 MERGED u2
   tick
   eq "$(ord A status)" done status
-  has "$(<$TICKET_LOG)" "move A merged Merged: $(prurl 7)" 'ticket moved with the merged moment'
+  has "$(<$TICKET_LOG)" "move A merged" 'ticket moved with the merged moment'
+  lacks "$(<$TICKET_LOG)" 'Merged:' 'the move posts no comment'
   isyes "[[ ! -d $(wt A) ]]" 'worktree removed'
   isyes "[[ -f $VAULT_LOG ]]" 'vault synced before removal'
 }
@@ -1329,7 +1330,7 @@ closing_the_first_of_two_open_parts_leaves_the_ticket_alone_and_the_last_moves_i
   lacks "$(<$TICKET_LOG)" 'comment T' 'nothing is posted on the ticket'
   lacks "$(<$TICKET_LOG)" 'move T' 'the ticket stays where it is'
   k order close T-2
-  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 2)" 'the last part moves it'
+  has "$(<$TICKET_LOG)" "move T merged" 'the last part moves it'
 }
 
 no_part_but_the_last_touches_its_ticket() {
@@ -1339,7 +1340,7 @@ no_part_but_the_last_touches_its_ticket() {
   k order close T-1; k order close T-2
   lacks "$(<$TICKET_LOG)" ' T ' 'two closes leave the ticket untouched'
   k order close T-3
-  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 3)" 'the last part moves it'
+  has "$(<$TICKET_LOG)" "move T merged" 'the last part moves it'
 }
 
 a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
@@ -1348,7 +1349,7 @@ a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
   k order set T-2 status=86 reason=dropped > /dev/null; k order set T-3 status=done > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null
   k order close T-1
-  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 1)" 'the ticket moves'
+  has "$(<$TICKET_LOG)" "move T merged" 'the ticket moves'
   lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
 }
 
@@ -1357,7 +1358,7 @@ an_open_order_on_another_ticket_does_not_hold_the_move() {
   k order part T > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null
   k order close T-1
-  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 1)" 'the ticket moves'
+  has "$(<$TICKET_LOG)" "move T merged" 'the ticket moves'
 }
 
 a_catering_orders_epic_moves_while_its_deployments_are_open() {
@@ -1365,7 +1366,7 @@ a_catering_orders_epic_moves_while_its_deployments_are_open() {
   mkorder C recipe=catering epic=E1 pr=$(prurl 1) > /dev/null
   mkorder D mode=manual catering=E1 > /dev/null
   k order close C
-  has "$(<$TICKET_LOG)" "move E1 merged Merged: $(prurl 1)" 'the epic moves'
+  has "$(<$TICKET_LOG)" "move E1 merged" 'the epic moves'
   lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
 }
 
@@ -1469,7 +1470,7 @@ a_merged_pr_on_a_catering_order_closes_it_like_any_other() {
   tick
   eq "$(ord C status)" done status
   eq "$(ord C question)" '' 'no planning question'
-  has "$(<$TICKET_LOG)" "move C merged Merged: $(prurl 7)" 'ticket moved'
+  has "$(<$TICKET_LOG)" "move C merged" 'ticket moved'
   isyes "[[ ! -d $(wt C) ]]" 'worktree removed'
 }
 

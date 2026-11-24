@@ -432,7 +432,7 @@ close_order() { # KEY: mark the order done, and move its ticket (catering's epic
   local pr=$(jq -r '.pr // empty' $f)
   local open=$(orders_json ${f:h:h:t} | jq -r --arg k $(jq -r .key $f) --arg t $ticket "$TICKET_OF"'
     map(select(ticket_of == $t and .key != $k and .status != "done" and .status != "86") | .key) | join(", ")')
-  if [[ -z $open ]] && ! ( cd $project && $TICKET move $ticket merged "Merged: ${pr:-investigation answered}" < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
+  if [[ -z $open ]] && ! ( cd $project && $TICKET move $ticket merged < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
     notice ${f:h:h} "could not move $ticket with the merged moment; see log/ticket.log"
   fi
   # a catering order's mode is only the default, so its docs PR unlocks nothing

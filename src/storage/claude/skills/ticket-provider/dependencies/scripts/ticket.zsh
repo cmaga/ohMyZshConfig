@@ -17,7 +17,7 @@
 #   ticket ready [N]                    keys of the ready queue in the tracker's order, one per line (default 20)
 #   ticket search TEXT [N]              open tickets matching TEXT: key<TAB>status<TAB>title (default 20)
 #   ticket claim KEY                    assign to the user and move with the start moment
-#   ticket move KEY MOMENT BODY         move with moments.<MOMENT> (start, review, merged), commenting BODY
+#   ticket move KEY MOMENT [BODY]       move with moments.<MOMENT> (start, review, merged); BODY, when given, is posted as a comment
 #   ticket comment KEY BODY             add a comment
 #   ticket create TITLE BODY [--parent KEY] [--type TYPE]   file a ticket; prints its key
 #   ticket template                     the project's ticket template, the shape every filed ticket's body takes; exit 1 when it has none
@@ -82,7 +82,7 @@ jira_() {
     ready) jira issue list -q "$(conf .ready)" --order-by rank --reverse --plain --no-headers --columns key --paginate ${2:-20} | tr -d '[:blank:]' ;;
     search) jira issue list -p $key -q "text ~ \"${2//\"/\\\"}\" AND statusCategory != Done" --plain --no-headers --columns key,status,summary --paginate ${3:-20} ;;
     claim) moment start; jira issue assign $2 $(jira me) && jira issue move $2 "$REPLY" ;;
-    move) body $4; f=$REPLY; moment $3; jira issue move $2 "$REPLY" && jira issue comment add $2 --no-input < $f ;;
+    move) moment $3; jira issue move $2 "$REPLY" || exit 1; [[ -z ${4:-} ]] || { body $4; jira issue comment add $2 --no-input < $REPLY; } ;;
     comment) body $3; jira issue comment add $2 --no-input < $REPLY ;;
     create)
       local title=$2 type=Task; body $3; f=$REPLY; shift 3
@@ -136,9 +136,11 @@ taskei_() {
       for st in open in_progress; do bdei search $2 --status $st --limit ${3:-20} --json | jq -r "${ROWS}[] | [.id, .status, .title] | @tsv"; done ;;
     claim) moment start; bdei update $2 --claim && bdei update $2 --status $REPLY ;;
     move)
-      body $4; f=$REPLY; moment $3
-      if [[ $REPLY == closed ]]; then bdei close $2 --reason "$(<$f)"
-      else bdei update $2 --status $REPLY && bdei comment $2 --file $f; fi ;;
+      moment $3; local st=$REPLY
+      [[ -n ${4:-} ]] && body $4
+      if [[ $st == closed ]]; then
+        if [[ -n ${4:-} ]]; then bdei close $2 --reason "$(<$REPLY)"; else bdei close $2; fi
+      else bdei update $2 --status $st || exit 1; [[ -z ${4:-} ]] || bdei comment $2 --file $REPLY; fi ;;
     comment) body $3; bdei comment $2 --file $REPLY ;;
     create)
       local title=$2 type=task; body $3; f=$REPLY; shift 3
@@ -146,7 +148,7 @@ taskei_() {
       while (( $# )); do case $1 in --parent) extra+=(--parent $2); shift 2 ;; --type) type=${(L)2}; shift 2 ;; *) die "create: unknown $1" ;; esac; done
       bdei create $title --description-file $f -t $type $extra --json | jq -r "${ROWS}[0].id // .id" ;;
     link) bdei link $2 $3 --type relates-to ;;
-    attach) print -u2 -- "ticket: taskei has no attachments through bdei; post the content as a comment"; exit 3 ;;
+    attach) print -u2 -- "ticket: taskei has no attachments through bdei"; exit 3 ;;
     url) print -- "https://taskei.amazon.dev/tasks/$2" ;;
     raw) shift; bdei "$@" ;;
     *) die "unknown command $1" ;;

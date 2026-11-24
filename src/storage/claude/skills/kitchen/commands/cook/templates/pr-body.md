@@ -10,7 +10,7 @@ Two to four sentences: what changes, for whom, and why. Open with the order's in
 
 ## Approach
 
-The solution chosen, in a sentence or two, and any alternative a reviewer would ask about, with why it lost. Then each call made without the user, with why, and each follow-up ticket filed, by key and a line on why it could not ride this PR.
+The solution chosen, in a sentence or two, and any alternative a reviewer would ask about, with why it lost. Then each call made without the user, with why, and each follow-up for the user to file, with a line on why it could not ride this PR.
 
 ## Proof
 

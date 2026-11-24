@@ -11,6 +11,6 @@ The user wants to know what the pipeline did and what waits on them. Catch them 
    - `READY`: not a call; an order waiting for the user to start it. Say how many wait per mode, and that `/kitchen next <that mode>` (co-write or guided) or `take <KEY>` starts one. A `calls` row is an order stopped at its design for calls that are the user's ([chef's table](../cook/stations/chefs-table.md)): list it first, say how many calls wait, and offer `take <KEY>`. A `skeleton` row is a deployment whose skeleton is built with the user, whatever its mode: offer `take <KEY>`. A `[catering]` row is planned or wrapped up with the user, never by the scheduler: offer `/kitchen cook <KEY>`.
 4. **Act on the user's answers**, in their words:
    - Promotions: per taste's Logging findings real-slip case, from the project's folder.
-   - Drop an order: write their reason to a file, run `kitchen.zsh order set <KEY> status=86 reason=@<file>`, and comment the reason on the ticket.
+   - Drop an order: write their reason to a file, and run `kitchen.zsh order set <KEY> status=86 reason=@<file>`.
    - Bring a dropped one back (`kitchen.zsh order list 86` lists them): `kitchen.zsh signoff <KEY> @<file>` with their words, then for a `[catering]` one offer `/kitchen cook <KEY>`. A parked one (its reason starts `parked:`) comes back once what parked it is fixed, as `guided` (`co-write` when guided is locked): `kitchen.zsh order set <KEY> mode=guided`, then `kitchen.zsh signoff <KEY> @<file>`.
 5. **When nothing happened and nothing waits**, say so in one line.

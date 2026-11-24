@@ -9,7 +9,7 @@ Contents: Steps, Commits, Titles, The PR body, Size and stacks.
 On a workspace line, take steps 3 to 5 from the type's doc (`kitchen.zsh workspace` prints its path), which opens one PR across the order's repositories.
 
 1. **Hold the quality gate**: follow the [taste](../../taste/taste.md) command on this branch with the order's key and done-when. Nothing goes out until it clears.
-2. **Route what is left** per the [left for you](../stations/left-for-you.md) station: follow-up tickets filed, and calls made alone.
+2. **Route what is left** per the [left for you](../stations/left-for-you.md) station: follow-ups for the user to file, and calls made alone.
 3. **Record the gate.** When a vault rule under `.claude/rules/vault/` loaded for a file you changed, first dispatch `vault-scribe-agent` with what changed and why; nothing else writes vault notes. A catering deployment skips this: its notes wait for [wrap-up](catering/wrap-up.md), once the code stops changing. Then `kitchen.zsh order gated <KEY>` records the change the gate passed, so a later change to it is caught.
 4. **Fold the branch into one commit, then run the full suite once.**
    1. With a clean tree, run `bash ~/.claude/skills/kitchen/dependencies/scripts/contract-check.sh origin/<base>`; it must not report the contract broken. After the fold every test edit sits in one commit, and the check can no longer tell who made it. It names the latest contract commit.
