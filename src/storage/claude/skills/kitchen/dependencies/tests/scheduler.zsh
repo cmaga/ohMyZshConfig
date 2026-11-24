@@ -1320,27 +1320,26 @@ order_ticket_prints_the_ticket_an_order_works_under() {
   has "$OUT" 'no order NOPE' 'says so'
 }
 
-closing_the_first_of_two_open_parts_comments_on_the_ticket_and_the_last_moves_it() {
+closing_the_first_of_two_open_parts_leaves_the_ticket_alone_and_the_last_moves_it() {
   mkline
   k order part T > /dev/null; k order part T > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null
   k order close T-1
   eq "$(ord T-1 status)" done 'the first part is done'
-  has "$(<$TICKET_LOG)" "comment T Merged: $(prurl 1). Still open on this ticket: T-2." 'the ticket is told what is left'
+  lacks "$(<$TICKET_LOG)" 'comment T' 'nothing is posted on the ticket'
   lacks "$(<$TICKET_LOG)" 'move T' 'the ticket stays where it is'
   k order close T-2
   has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 2)" 'the last part moves it'
 }
 
-the_comment_on_a_ticket_lists_every_other_open_order() {
+no_part_but_the_last_touches_its_ticket() {
   mkline
   k order part T > /dev/null; k order part T > /dev/null; k order part T > /dev/null
-  k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null
-  k order close T-1
-  has "$(<$TICKET_LOG)" "Still open on this ticket: T-2, T-3." 'both are listed'
-  k order close T-2
-  has "$(<$TICKET_LOG)" "comment T Merged: $(prurl 2). Still open on this ticket: T-3." 'one is left'
-  lacks "$(<$TICKET_LOG)" 'move T' 'still no move'
+  k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null; k order set T-3 pr=$(prurl 3) > /dev/null
+  k order close T-1; k order close T-2
+  lacks "$(<$TICKET_LOG)" ' T ' 'two closes leave the ticket untouched'
+  k order close T-3
+  has "$(<$TICKET_LOG)" "move T merged Merged: $(prurl 3)" 'the last part moves it'
 }
 
 a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {

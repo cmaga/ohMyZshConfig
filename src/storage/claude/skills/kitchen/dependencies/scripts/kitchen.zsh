@@ -37,7 +37,7 @@
 #   kitchen order verdict KEY WORD NOTES [REASON...]  record PASS, PASS+NOTES, or FAIL for the change checked out here; each REASON is a Questions that hold a PR question that holds
 #   kitchen order gated KEY                  record the change the quality gate passed; run in the order's worktree
 #   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; on a workspace line COMMIT is HEAD
-#   kitchen order close KEY                  mark the order done and move its ticket with the merged moment; while another order on the ticket is open, comment on it instead
+#   kitchen order close KEY                  mark the order done, and move its ticket with the merged moment once no other order on the ticket is open
 #   kitchen order list [STATUS]              this project's orders, or those with that status
 #   kitchen order transcript KEY [--conversation]  path of the order's last session transcript; --conversation prints only what the user and the session said
 #   kitchen decide KEY "decision: why" EVIDENCE [--chef kept|changed]  log a call made without the user, with what backs it; --chef logs one the user made, and whether they kept the recommendation
@@ -415,7 +415,7 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   print -- ok
 }
 
-close_order() { # KEY: mark the order done and move its ticket (catering's epic) with the merged moment, or only comment while another order on the ticket is open
+close_order() { # KEY: mark the order done, and move its ticket (catering's epic) with the merged moment once no other order on the ticket is open
   local f; f=$(need_order $1) || exit 1
   # a catering order that was its own deployment goes back to its wrap-up, which needs the documents in its worktree
   if [[ $(jq -r '.catering // ""' $f) == $1 && $(jq -r .recipe $f) != catering ]]; then
@@ -432,10 +432,7 @@ close_order() { # KEY: mark the order done and move its ticket (catering's epic)
   local pr=$(jq -r '.pr // empty' $f)
   local open=$(orders_json ${f:h:h:t} | jq -r --arg k $(jq -r .key $f) --arg t $ticket "$TICKET_OF"'
     map(select(ticket_of == $t and .key != $k and .status != "done" and .status != "86") | .key) | join(", ")')
-  if [[ -n $open ]]; then
-    ( cd $project && $TICKET comment $ticket "Merged: ${pr:-investigation answered}. Still open on this ticket: $open." < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ) \
-      || notice ${f:h:h} "could not comment on $ticket; see log/ticket.log"
-  elif ! ( cd $project && $TICKET move $ticket merged "Merged: ${pr:-investigation answered}" < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
+  if [[ -z $open ]] && ! ( cd $project && $TICKET move $ticket merged "Merged: ${pr:-investigation answered}" < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
     notice ${f:h:h} "could not move $ticket with the merged moment; see log/ticket.log"
   fi
   # a catering order's mode is only the default, so its docs PR unlocks nothing
