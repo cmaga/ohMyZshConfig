@@ -484,6 +484,41 @@ Decided in conversation and built on 2026-11-22. Where an earlier section disagr
 
 ---
 
+## Redesign: manual retired
+
+Decided in conversation and built on 2026-11-25. Where an earlier section disagrees, this one holds.
+
+### Why
+
+- **Manual ran as co-write.** You reported on 2026-11-25 that on your manual orders you asked Claude to write each piece, then read and understood it before the next, and that this produced some of your best work.
+- **Code was rarely written from nothing, even before AI.** You copied code that worked and changed it until it fit, and understood it by changing it. Two studies examine that practice ([Kim, Bergman, Lau and Notkin, ISESE 2004](https://www.semanticscholar.org/paper/An-ethnographic-study-of-copy-and-paste-programming-Kim-Bergman/68fb46bf05305eb2cc12f96da18486d404decf55); [Brandt et al., CHI 2009](https://dl.acm.org/doi/abs/10.1145/1518701.1518944)); their full text and figures were not checked.
+- **The 2-manual rung counted the wrong thing**: the manual orders it counted were co-written.
+
+### How it works
+
+- Three modes: co-write, guided and auto. Every project starts with co-write; 3 merged co-write orders unlock guided, and 5 merged guided orders unlock auto.
+- On a co-write order you can make a change yourself: `kitchen.zsh handoff <KEY>` opens the worktree in VS Code, and your commit is an agreed piece the worker builds on. An edit to a test file goes to the contract author to commit as a correction.
+- The deploy's order-book migration turns every manual order into co-write: 6 in engine, among them EN-634, merged and earned, which now counts toward guided.
+
+### What it changes
+
+| Before | Now |
+|---|---|
+| Four modes | Three |
+| A project starts manual-only, and 2 merged manual orders unlock co-write | A project starts with co-write |
+| A manual PR always waits for you, and you merge it | A co-write PR waits only when its review flag or the checks say so, as a guided one does |
+| On a manual order the gate reports and fixes nothing | Every fix is a piece you read |
+| A manual order's tests carry no lock and are yours to change | Tests are always locked; your change goes through the contract author |
+| `kitchen.zsh handoff` opens a manual order's worktree | A co-write order's |
+| Mode rule 3's share counts manual and co-write orders | Co-write orders |
+
+### Unverified
+
+- No trial has run the step where you make a change yourself.
+- Whether co-write as the floor holds up rests on your report; no full recipe has run with it.
+
+---
+
 ## What is built
 
 The floor plan in the repo's `CLAUDE.md` places every skill, agent, rule, and hook in one area. The kitchen's own pieces:
