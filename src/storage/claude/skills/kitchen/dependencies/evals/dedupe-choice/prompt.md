@@ -1,7 +1,7 @@
 ---
 tags: [kitchen, prototype]
 max_turns: 90
-timeout_seconds: 2400
+timeout_seconds: 3600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent, ToolSearch, TaskCreate, TaskUpdate]
 ---
 

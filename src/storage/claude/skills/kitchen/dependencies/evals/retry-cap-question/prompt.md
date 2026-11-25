@@ -1,7 +1,7 @@
 ---
 tags: [kitchen, investigation]
 max_turns: 80
-timeout_seconds: 1800
+timeout_seconds: 3600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent, ToolSearch, TaskCreate, TaskUpdate]
 ---
 
