@@ -1245,6 +1245,11 @@ signoff_brings_back_a_dropped_order_keeping_its_intake_answer() {
   mkorder B status=86 reason=nope > /dev/null
   k signoff B 'do it after all' > /dev/null
   eq "$(ord B answer)" 'Brought back: do it after all' 'an order with no intake answer'
+  mkorder C status=86 reason=nope recipe=catering > /dev/null
+  OUT=$(k signoff C 'plan it after all' 2>&1); RC=$?
+  eq $RC 0 'a dropped catering order comes back too'
+  eq "$(ord C status)" ready 'catering status'
+  has "$OUT" 'run /kitchen cook C in a session' 'the user carries it on'
 }
 
 # --- filed tickets ------------------------------------------------------------------
@@ -1362,6 +1367,37 @@ a_merged_pr_on_a_catering_order_closes_it_like_any_other() {
   eq "$(ord C question)" '' 'no planning question'
   has "$(<$TICKET_LOG)" "move C merged Merged: $(prurl 7)" 'ticket moved'
   isyes "[[ ! -d $(wt C) ]]" 'worktree removed'
+}
+
+a_merged_pr_on_a_catering_order_that_is_its_own_deployment_returns_it_to_wrap_up() {
+  mkline; mkpr C 7; mkwt C
+  k order set C catering=C stage=build > /dev/null
+  print -r -- 'plan' > $(wt C)/plan.md
+  setpr 7 MERGED u2
+  tick
+  eq "$(ord C status)" ready 'waits for its wrap-up, not done'
+  eq "$(ord C recipe)" catering recipe
+  eq "$(ord C stage)" building stage
+  eq "$(jq -r 'has("catering") or has("verdict") or has("station")' $BOOKDIR/orders/C.json)" false 'no longer a deployment, and no PR state left'
+  eq "$(ord C pr)" '' 'its merged PR is cleared for the docs PR'
+  isyes "[[ -f $(wt C)/plan.md ]]" 'the worktree and its documents stay'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C merged' $TICKET_LOG" 'the ticket waits for the wrap-up'
+  OUT=$(k status 2>&1)
+  has "$OUT" 'wrap it up with /kitchen cook C' 'the catch-up says so'
+  has "$OUT" 'READY     C  co-write  approved' 'listed for the user, as every catering order is'
+  OUT=$(k order close C 2>&1)
+  eq "$(ord C status)" done 'the wrap-up close is a normal close'
+}
+
+a_catering_order_that_is_its_own_deployment_counts_its_merge_in_the_deployments_mode() {
+  mkline; mkpr C 7; mkwt C
+  k order set C mode=co-write catering=C stage=build > /dev/null
+  k line set proj guided_after=1 > /dev/null
+  eq "$(k modes)" co-write 'guided waits on one merged co-write order'
+  setpr 7 MERGED u2
+  tick
+  eq "$(ord C status)" ready 'still waits for its wrap-up'
+  has "$(k modes)" guided 'the deployment merged in co-write, so guided unlocks'
 }
 
 an_open_pr_on_a_catering_order_gets_follow_ups() {

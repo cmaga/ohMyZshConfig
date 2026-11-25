@@ -143,7 +143,7 @@ and how the design meets it.>
 
 | Resource | Link |
 | --- | --- |
-| Ticket | [<EPIC>](<its tracker link>) |
+| Ticket | [<KEY>](<its tracker link>) |
 | <Package, repo, service, or doc> | [<Name>](<its link>) |
 
 ## Revisions

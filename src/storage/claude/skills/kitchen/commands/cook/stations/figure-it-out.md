@@ -20,7 +20,7 @@ Present the framing and tradeoffs before committing to a long run. Reversible wo
 
 ## Phase B: Design the workflow
 
-Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the [foundational thinking](../../../dependencies/principles/foundational-thinking.md) principle).
+Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Removal comes before scaffold, and scaffold and verification before features (the [foundational thinking](../../../dependencies/principles/foundational-thinking.md) principle).
 
 - Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
 - For one-way-door design decisions, run the [architect](architect.md) station (it runs [arena](arena.md)). Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (the [laziness protocol](../../../dependencies/principles/laziness-protocol.md)).

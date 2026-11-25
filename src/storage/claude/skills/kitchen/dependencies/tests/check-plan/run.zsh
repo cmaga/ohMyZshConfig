@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# Runs check-plan.mjs over the fixtures: the passing pair is silent, each failing
+# Runs check-plan.mjs over the fixtures: the passing pairs are silent, each failing
 # fixture names its rule's problem, and the multi-phase format is unchanged.
 set -u
 here="${0:A:h}"
@@ -11,14 +11,17 @@ check() {
 	failures=$((failures + 1))
 }
 
-out="$(node "$script" "$here/plan.md" "$here/spec.md" 2>&1)"
-rc=$?
-[[ $rc -eq 0 && -z "$out" ]] || check "passing pair: rc=$rc output=$out"
+for plan in plan.md fixtures/remove-first.md; do
+	out="$(node "$script" "$here/$plan" "$here/spec.md" 2>&1)"
+	rc=$?
+	[[ $rc -eq 0 && -z "$out" ]] || check "passing pair $plan: rc=$rc output=$out"
+done
 
 # plan | spec | message the check must print
 cases=(
 	"fixtures/rule1-no-proof.md|spec.md|Deployment 2 lacks a \"- **Proof:**\" line"
-	"fixtures/rule2-skeleton-name.md|spec.md|Deployment 1 Phase 1 is not named Skeleton"
+	"fixtures/rule2-skeleton-name.md|spec.md|Deployment 1 Phase 1 is neither a Remove phase nor the Skeleton"
+	"fixtures/rule2-remove-then-setup.md|spec.md|Deployment 2 Phase 2 is neither a Remove phase nor the Skeleton"
 	"fixtures/rule3-no-work.md|spec.md|D1.P2.T2 lacks a \"- **Work:**\" line"
 	"fixtures/rule4-same-phase.md|spec.md|D1.P2.T2 depends on D1.P2.T1, in its own phase or a later one"
 	"fixtures/rule5-shared-dir.md|spec.md|D1.P2.T1 and D1.P2.T2 share a file in one phase"

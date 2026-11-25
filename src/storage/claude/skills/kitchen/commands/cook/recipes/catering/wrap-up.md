@@ -1,6 +1,6 @@
 # Wrap-up
 
-Every deployment merged: the plan, spec, and implementation plan were planning documents, and the system they planned now replaces them with documentation. The scribe has written nothing before this point, so it documents only finished code. It starts in the session that confirmed the last deployment merged ([deployment](deployment.md#after-the-merge)), with the user, and runs without a goal.
+Every deployment merged: the plan, spec, and implementation plan were planning documents, and the system they planned now replaces them with documentation. The scribe has written nothing before this point, so it documents only finished code. It starts in the session that confirmed the last deployment merged ([deployment](deployment.md#after-the-merge)), or in the user's `/kitchen cook <KEY>`, with the user, and runs without a goal.
 
 1. **Take the branch.** `git fetch origin <base>` (`<base>` is what `kitchen.zsh order base <KEY>` prints) and `git reset --hard origin/<base>`; the untracked documents survive it.
 2. **Document the system.**

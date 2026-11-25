@@ -234,7 +234,7 @@ lock_reason() { # DIR MODE: why the project has not unlocked MODE; nothing when 
   local after=$(jq -r --arg k $need --argjson d $UNLOCK_AFTER[$2] '.[$k] // $d' $1/line.json)
   local -a f=( $1/orders/*.json(N) )
   # an order merged before modes existed, or while its mode was locked, is not earned and counts toward nothing
-  (( $#f )) && merged=$(jq -s --arg m $prev 'map(select(.status == "done" and (.pr // "") != "" and .mode == $m and .earned == true)) | length' $f)
+  (( $#f )) && merged=$(jq -s --arg m $prev 'map(select((.status == "done" and (.pr // "") != "" and .mode == $m and .earned == true) or .earned_as == $m)) | length' $f)
   (( merged >= after )) || print -- "$2 is locked: $merged of $after merged $prev orders ($need)"
 }
 
@@ -396,6 +396,17 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
 
 close_order() { # KEY: mark the order done and move its ticket (catering's epic) with the merged moment
   local f; f=$(need_order $1) || exit 1
+  # a catering order that was its own deployment goes back to its wrap-up, which needs the documents in its worktree
+  if [[ $(jq -r '.catering // ""' $f) == $1 && $(jq -r .recipe $f) != catering ]]; then
+    # its deployment's merge counts in the deployment's mode, as each deployment of a larger plan does
+    local mode=$(jq -r '.mode // "co-write"' $f) earned_as=
+    [[ -z $(lock_reason ${f:h:h} $mode) ]] && earned_as=$mode
+    order_set $1 recipe=catering mode=co-write stage=building status=ready pid=0 earned_as=$earned_as
+    # it then holds what a catering order holds at building, so its docs PR starts clean
+    jq_write $f 'del(.catering, .deployment, .station, .done_when, .review, .review_why, .pr, .pr_opened, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at)'
+    print -- "$1: its deployment merged; wrap it up with /kitchen cook $1"
+    return 0
+  fi
   local project=$(jq -r .project ${f:h:h}/line.json) ticket=$(jq -r '.epic // .key' $f)
   local pr=$(jq -r '.pr // empty' $f)
   if ! ( cd $project && $TICKET move $ticket merged "Merged: ${pr:-investigation answered}" < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
@@ -495,7 +506,6 @@ signoff() { # KEY [answer...]: bring a dropped order back
   local st=$(jq -r .status $f)
   [[ $st == 86 ]] || die "$key is $st, not dropped"
   local recipe=$(jq -r .recipe $f) next=ready
-  [[ $recipe == catering ]] && die "$key is catering: run /kitchen cook $key in a session"
   # an order intake never finished goes back to intake
   [[ $recipe == null ]] && next=new
   # bringing back an order whose PR you closed starts it over with a new PR
@@ -506,6 +516,9 @@ signoff() { # KEY [answer...]: bring a dropped order back
   local answer="Brought back: $REPLY" old=$(jq -r '.answer // ""' $f)
   [[ -n $old ]] && answer=$old$'\n'$answer
   order_set $key status=$next "answer=$answer" retries=0 retry_after=0 $extra
+  # the scheduler never starts a catering order, so the user carries it on
+  [[ $recipe == catering ]] && print -- "$key: run /kitchen cook $key in a session"
+  return 0
 }
 
 # --- lines --------------------------------------------------------------------
@@ -1191,10 +1204,11 @@ reap() { # SLUG: settle every session that ended since the last pass; stop one p
 }
 
 finish() { # SLUG KEY: the PR merged; close the order and clear its worktrees
-  close_order $2
+  close_order $2 >/dev/null
   local key epic st
   local f=$(need_order $2) project=$(jq -r .project $BOOK/$1/line.json)
   IFS=$'\x1f' read -r key epic st <<< "$(jq -r '[.key, (.epic // .key), .status] | join("\u001f")' $f)"
+  [[ $st == done ]] || { notice $BOOK/$1 "$2's deployment merged; wrap it up with /kitchen cook $2"; log "$1: $2 merged and waits for its wrap-up"; return 0; }
   land_order $project $BOOK/$1 $key $epic $st "" >/dev/null
   log "$1: $2 merged and closed"
 }

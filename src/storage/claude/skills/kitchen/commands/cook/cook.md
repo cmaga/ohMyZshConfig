@@ -17,7 +17,7 @@ With the user here, a guided order cooks under a goal, which only they can set. 
 
 `/goal <KEY>: <what> is changed to <the new behavior> instead of <the old>, verified by <each done-when check, in a few words>. Done when that is verified and the order rests (merged, or waiting on the user), or when the last messages stop to discuss an immediate problem in the kitchen skill.`
 
-A `catering` order is the standing case: its plan, spec, and implementation plan are written with the user one point at a time, which a goal would push past, and so is each deployment's skeleton. Once a guided deployment's skeleton is approved, the session hands its goal line ([deployment](recipes/catering/deployment.md#the-skeleton) step 5); an auto one runs under the scheduler's own goal.
+A `catering` order is the standing case: its plan, spec, and implementation plan are written with the user one point at a time, which a goal would push past, and so is each deployment's skeleton. Once a guided deployment's skeleton is approved, the session hands its goal line ([deployment](recipes/catering/deployment.md#the-skeleton) step 6); an auto one runs under the scheduler's own goal.
 
 ## Before starting
 

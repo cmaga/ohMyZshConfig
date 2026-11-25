@@ -4,9 +4,15 @@ Catering's implementation plan (recipes/catering/implementation.md). Written to
 Deployment sessions read it by its markup, and
 `node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <this file> [<docs>/spec.md]`
 fails it when:
-- a deployment lacks its Forced by, Proof, Touches, or Recipe line;
-- Phase 1 of a deployment is not "Skeleton" with exactly one task;
+- a deployment lacks its Forced by, Proof, Touches, or Recipe line, or its
+  Recipe is not feature, refactor, bug-fix, or perf;
+- deployments, phases, or tasks are numbered out of order, or a task's id does
+  not match the deployment and phase it sits under;
+- a deployment's first phase not named "Remove ..." is not "Skeleton" with
+  exactly one task;
 - a task lacks its Depends on, Files, Consumes, Produces, Decisions, or Work line;
+- a task's Files is not a comma-separated list of backticked paths, or its
+  Depends on, Consumes, or Produces is not "none" or a comma-separated list;
 - a task depends on one in its own phase or a later one;
 - two tasks in one phase share a file, or a path and a directory holding it;
 - one task in a phase produces a DEC that another in the same phase consumes;
@@ -16,7 +22,7 @@ fails it when:
 Ids: DEC-N for decisions, D<n>.P<n>.T<n> for tasks. Prose inside a section is free.
 -->
 
-# <EPIC>: implementation plan
+# <KEY>: implementation plan
 
 Plan: `<docs>/plan.md` · Spec: `<docs>/spec.md`
 
@@ -57,6 +63,11 @@ build deletes and rewrites nothing. -->
 - **Proof:** `<one check that fails before this deployment and passes after, on what ships>`
 - **Touches:** <part ids, such as C-1, C-3, X-1>
 - **Recipe:** <feature | refactor | bug-fix | perf>
+
+<!-- When the deployment deletes code, or moves code out of a tree it then
+deletes, it opens with "### Phase N: Remove <what leaves>" phases, each task's
+Work line naming the check that shows it done, and the skeleton follows,
+depending on them. -->
 
 ### Phase 1: Skeleton
 

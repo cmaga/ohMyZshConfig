@@ -12,5 +12,5 @@ The user wants to know what the pipeline did and what waits on them. Catch them 
 4. **Act on the user's answers**, in their words:
    - Promotions: per taste's Logging findings real-slip case, from the project's folder.
    - Drop an order: write their reason to a file, run `kitchen.zsh order set <KEY> status=86 reason=@<file>`, and comment the reason on the ticket.
-   - Bring a dropped one back (`kitchen.zsh order list 86` lists them): `kitchen.zsh signoff <KEY> @<file>` with their words; for a `[catering]` one, `kitchen.zsh order set <KEY> status=ready`, then offer `/kitchen cook <KEY>`. A parked one (its reason starts `parked:`) comes back once what parked it is fixed, as `guided` (`co-write` when guided is locked): `kitchen.zsh order set <KEY> mode=guided`, then `kitchen.zsh signoff <KEY> @<file>`.
+   - Bring a dropped one back (`kitchen.zsh order list 86` lists them): `kitchen.zsh signoff <KEY> @<file>` with their words, then for a `[catering]` one offer `/kitchen cook <KEY>`. A parked one (its reason starts `parked:`) comes back once what parked it is fixed, as `guided` (`co-write` when guided is locked): `kitchen.zsh order set <KEY> mode=guided`, then `kitchen.zsh signoff <KEY> @<file>`.
 5. **When nothing happened and nothing waits**, say so in one line.

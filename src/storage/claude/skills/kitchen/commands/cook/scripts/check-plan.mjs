@@ -202,11 +202,15 @@ const checkImplementation = (plan, spec) => {
 		if (recipe?.value && !RECIPES.includes(recipe.value)) {
 			fail(recipe.n, `${label} Recipe "${recipe.value}" is not one of ${RECIPES.join(", ")}`);
 		}
-		const first = dep.phases[0];
-		if (!first || first.num !== 1 || first.name.toLowerCase() !== "skeleton") {
-			fail(first?.n ?? dep.n, `${label} Phase 1 is not named Skeleton`);
-		} else if (first.tasks.length !== 1) {
-			fail(first.n, `${label} Phase 1 holds ${first.tasks.length} tasks, not exactly one`);
+		let at = 0;
+		while (/^remove\b/i.test(dep.phases[at]?.name ?? "")) at++;
+		const skeleton = dep.phases[at];
+		if (!skeleton) {
+			fail(dep.n, `${label} has no Skeleton phase`);
+		} else if (skeleton.name.toLowerCase() !== "skeleton") {
+			fail(skeleton.n, `${label} Phase ${skeleton.num} is neither a Remove phase nor the Skeleton`);
+		} else if (skeleton.tasks.length !== 1) {
+			fail(skeleton.n, `${label} Phase ${skeleton.num} holds ${skeleton.tasks.length} tasks, not exactly one`);
 		}
 	});
 
