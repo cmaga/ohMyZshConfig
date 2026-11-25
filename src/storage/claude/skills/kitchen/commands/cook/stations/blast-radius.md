@@ -4,7 +4,7 @@ Find what a change could break somewhere else before it ships, beyond the diff, 
 
 Companion to the [how](how.md) and [why](why.md) stations. `how` tells you what the code does. `why` tells you why it's shaped that way. Blast radius tells you what it breaks somewhere else.
 
-Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you.
+Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you: a ticket usually names one surface, and a test written from it passes while a consumer it never mentions breaks.
 
 ## Don't trust your own writeup
 
@@ -37,7 +37,7 @@ Step 4 is usually one small script that imports the same library the app ships a
 - **The one fact it's safe because of.** State it, say which step you got it to, and show the proof. If you couldn't prove it, write unproven.
 - **Risks.** Each names how it breaks, the `file:line`, how likely and how bad, and how to check. Paste the proof for the ones that matter.
 - **Cleared.** What you checked and why it's fine.
-- **Before you merge.** The cheapest test or repro that catches the real bug, including the script you wrote.
+- **Before you merge.** The cheapest test or repro that catches the real bug, including the script you wrote. On an order, that test joins the contract per the [contract](contract.md) station.
 
 Cite real code. Before it goes anywhere public, write it through the [unslop](unslop.md) station and strip anything private.
 

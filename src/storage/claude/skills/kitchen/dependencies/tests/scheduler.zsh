@@ -101,7 +101,7 @@ victim() { ( sleep 60 < /dev/null > /dev/null 2>&1 & print $! > $VICTIM_FILE ) }
 
 mkline() { # [field=value...]
   k line add $PROJ > /dev/null
-  k line set proj co-write_after=0 guided_after=0 auto_after=0 "$@"
+  k line set proj guided_after=0 auto_after=0 "$@"
   today_str > $BOOKDIR/.pruned
 }
 mkorder() { k order new "$1" status=ready recipe=feature mode=auto "${@:2}" }
@@ -168,7 +168,7 @@ fakews() {
   cp $HERE/stubs/ws-fake.zsh $SB/types/fake/fake.zsh; print doc > $SB/types/fake/fake.md
   export KITCHEN_WORKSPACES=$SB/types
   kw $WS line add $WS --workspace fake > /dev/null 2>&1
-  kw $WS line set ws co-write_after=0 guided_after=0 auto_after=0 > /dev/null 2>&1
+  kw $WS line set ws guided_after=0 auto_after=0 > /dev/null 2>&1
 }
 wsorder() { kw $WS order new $1 status=ready recipe=feature mode=auto 'packages={"A":"main","B":"testing"}' "${@:2}" > /dev/null 2>&1 }
 wswt() { # KEY: the order's worktree, A on main and B on testing, each tracking its base
@@ -219,15 +219,15 @@ claim_records_the_session() {
 }
 
 claiming_an_auto_order_from_a_user_session_makes_it_guided_for_good() {
-  mkline; mkorder A > /dev/null; mkorder M mode=manual > /dev/null
+  mkline; mkorder A > /dev/null; mkorder W mode=co-write > /dev/null
   spawn_claimer A $CASE/h1
   eq "$(ord A mode)" guided 'auto order claimed by the user'
   stop_claimer
   tick
   eq "$(ord A status)" ready 'released'
   eq "$(ord A mode)" guided 'stays guided'
-  spawn_claimer M $CASE/h2
-  eq "$(ord M mode)" manual 'a manual order stays manual'
+  spawn_claimer W $CASE/h2
+  eq "$(ord W mode)" co-write 'a co-write order stays co-write'
 }
 
 claim_is_released_when_the_holder_dies() {
@@ -312,11 +312,11 @@ scheduler_starts_a_cook_session_for_a_ready_order() {
 
 the_scheduler_starts_only_auto_orders() {
   mkline; mode hang
-  mkorder M mode=manual > /dev/null; mkorder G mode=guided > /dev/null; mkorder A > /dev/null
+  mkorder W mode=co-write > /dev/null; mkorder G mode=guided > /dev/null; mkorder A > /dev/null
   tick; wait_calls 1; nap 20
   eq $(ncalls) 1 'sessions'
   has "$OUT" 'cook A' 'the auto order starts'
-  eq "$(ord M status)" ready 'manual waits'
+  eq "$(ord W status)" ready 'co-write waits'
   eq "$(ord G status)" ready 'guided waits'
 }
 
@@ -782,31 +782,6 @@ sample_says_no_for_a_clean_auto_change_whatever_else_waits() {
   eq "$(ord A sample)" '' 'no sample field'
 }
 
-sample_says_review_for_a_manual_order_even_after_the_user_approved_it() {
-  clean_change
-  k order set A mode=manual > /dev/null
-  sample
-  eq "$OUT" review output
-  has "$(ord A review_why)" 'manual order' reason
-  kw $(wt A) order approve A HEAD > /dev/null
-  sample
-  eq "$OUT" review 'approval does not release a manual order'
-}
-
-sample_flags_a_manual_order_for_review_even_while_it_reports_fix_or_verify() {
-  sampled; k order set A mode=manual > /dev/null
-  wtcommit A src/a.txt two; gated
-  sample
-  eq "$OUT" verify 'no verdict yet'
-  eq "$(ord A review)" true 'review set while a verdict is missing'
-  has "$(ord A review_why)" 'manual order' 'reason recorded'
-  verdict FAIL
-  sample
-  eq "$OUT" fix 'a failed verdict still prints fix'
-  eq "$(ord A review)" true 'review still set'
-  eq "$(ord A review_why)" 'manual order: the user merges it' 'reason recorded once'
-}
-
 the_users_approval_survives_a_clean_rebase() {
   sampled; wtcommit A secrets/key.txt x; gated; verdict PASS
   kw $(wt A) order approve A HEAD > /dev/null
@@ -914,16 +889,6 @@ status_shows_only_what_is_new_and_marks_it_seen() {
   has "$OUT" '  REVIEW    P' 'what waits on the user stays'
 }
 
-a_manual_orders_open_pr_always_shows_as_review_in_status() {
-  mkline
-  mkorder M mode=manual status=pr-open pr=$(prurl 1) > /dev/null
-  mkorder G mode=guided status=pr-open pr=$(prurl 2) > /dev/null
-  eq "$(ord M review)" false 'the manual order was never flagged'
-  OUT=$(k status 2>&1)
-  has "$OUT" '  REVIEW    M' 'manual PR waits on the user'
-  lacks "$OUT" '  REVIEW    G' 'a guided PR with no flag does not'
-}
-
 status_shows_only_the_current_project_and_stops_outside_one() {
   mkline; mkorder A status=86 reason=mine > /dev/null
   git clone -q $CASE/origin.git $CASE/other 2>/dev/null
@@ -952,15 +917,14 @@ order_list_shows_only_the_current_project_and_stops_outside_one() {
   has "$OUT" 'no registered project' 'message'
 }
 
-status_lists_ready_manual_then_co_write_then_guided_orders_with_when_they_were_approved() {
+status_lists_ready_co_write_then_guided_orders_with_when_they_were_approved() {
   mkline
-  mkorder G mode=guided > /dev/null; mkorder C mode=co-write > /dev/null; mkorder M1 mode=manual > /dev/null; mkorder A > /dev/null
+  mkorder G mode=guided > /dev/null; mkorder C mode=co-write > /dev/null; mkorder A > /dev/null
   OUT=$(k status 2>&1)
   local -a rows=( ${(M)${(f)OUT}:#  READY *} )
-  eq $#rows 3 'auto orders are not listed'
-  has $rows[1] 'READY     M1  manual  approved 20' 'manual first'
-  has $rows[2] 'READY     C  co-write  approved 20' 'then co-write'
-  has $rows[3] 'READY     G  guided  approved 20' 'then guided'
+  eq $#rows 2 'auto orders are not listed'
+  has $rows[1] 'READY     C  co-write  approved 20' 'co-write first'
+  has $rows[2] 'READY     G  guided  approved 20' 'then guided'
   lacks "$OUT" QUEUED 'no queue row'
 }
 
@@ -1005,30 +969,29 @@ a_catch_without_an_order_is_recorded_in_the_project() {
 
 # --- modes ------------------------------------------------------------------------
 
-an_order_starts_as_manual() {
+an_order_starts_as_co_write() {
   mkline
   k order new X > /dev/null
-  eq "$(ord X mode)" manual mode
+  eq "$(ord X mode)" co-write mode
 }
 
-a_project_starts_manual_only_and_refuses_a_locked_mode() {
+a_project_starts_co_write_only_and_refuses_a_locked_mode() {
   k line add $PROJ > /dev/null
-  eq "$(k modes)" manual 'unlocked modes'
-  OUT=$(k order new X mode=co-write 2>&1); RC=$?
-  eq $RC 1 'exit code'
-  has "$OUT" 'co-write is locked: 0 of 2 merged manual orders (co-write_after)' 'unmet threshold'
+  eq "$(k modes)" co-write 'unlocked modes'
   OUT=$(k order new X mode=guided 2>&1); RC=$?
   eq $RC 1 'guided refused'
-  has "$OUT" 'guided is locked: co-write is locked: 0 of 2 merged manual orders (co-write_after)' 'guided waits on co-write'
+  has "$OUT" 'guided is locked: 0 of 3 merged co-write orders (guided_after)' 'unmet threshold'
   k order new X > /dev/null
   OUT=$(k order set X mode=auto 2>&1); RC=$?
   eq $RC 1 'auto refused'
-  has "$OUT" 'auto is locked: guided is locked: co-write is locked: 0 of 2 merged manual orders (co-write_after)' 'auto waits on guided'
+  has "$OUT" 'auto is locked: guided is locked: 0 of 3 merged co-write orders (guided_after)' 'auto waits on guided'
+  OUT=$(k order set X mode=manual 2>&1); RC=$?
+  eq $RC 1 'manual is no longer a mode'
   OUT=$(k order set X mode=sideways 2>&1); RC=$?
   eq $RC 1 'unknown mode refused'
 }
 
-a_recipe_that_ships_no_code_runs_guided_in_a_manual_only_project() {
+a_recipe_that_ships_no_code_runs_guided_in_a_co_write_only_project() {
   k line add $PROJ > /dev/null
   local r
   for r in investigation prototype eval runtime-forensics trace-forensics multi-phase-plan; do
@@ -1036,7 +999,7 @@ a_recipe_that_ships_no_code_runs_guided_in_a_manual_only_project() {
     eq $RC 0 "$r made guided"
     eq "$(ord N-$r mode)" guided "$r mode"
   done
-  k order new S recipe=investigation > /dev/null
+  k order new S recipe=investigation mode=guided > /dev/null
   OUT=$(k order set S mode=guided 2>&1); RC=$?
   eq $RC 0 'guided set later on a no-code order'
   OUT=$(k order new A recipe=investigation mode=auto 2>&1); RC=$?
@@ -1048,17 +1011,43 @@ a_recipe_that_ships_no_code_runs_guided_in_a_manual_only_project() {
   eq $RC 0 'the recipe set in the same command counts'
 }
 
+a_recipe_that_ships_no_code_never_runs_co_write() {
+  mkline
+  local r
+  for r in investigation prototype eval runtime-forensics trace-forensics multi-phase-plan; do
+    OUT=$(k order new W-$r recipe=$r mode=co-write 2>&1); RC=$?
+    eq $RC 1 "$r co-write refused"
+    has "$OUT" "$r runs guided or auto, not co-write" "$r refusal names it"
+    OUT=$(k order new D-$r recipe=$r 2>&1); RC=$?
+    eq $RC 1 "$r with the default co-write mode refused"
+    OUT=$(k order new A-$r recipe=$r mode=auto 2>&1); RC=$?
+    eq $RC 0 "$r auto where auto is unlocked"
+  done
+  k order new S recipe=investigation mode=guided > /dev/null
+  OUT=$(k order set S mode=co-write 2>&1); RC=$?
+  eq $RC 1 'co-write set later on a no-code order refused'
+  k order new X > /dev/null
+  OUT=$(k order set X recipe=investigation 2>&1); RC=$?
+  eq $RC 1 'a no-code recipe onto a co-write order refused'
+  k order new F recipe=feature > /dev/null
+  eq "$(ord F mode)" co-write 'a recipe that ships code keeps the co-write default'
+  k order new C recipe=catering > /dev/null
+  eq "$(ord C recipe)" catering 'catering keeps the co-write default'
+  k order new B recipe=bespoke > /dev/null
+  eq "$(ord B recipe)" bespoke 'bespoke keeps the co-write default'
+}
+
 enforce_and_change_a_skill_run_only_guided() {
   k line add $PROJ > /dev/null
   local r
   for r in enforce change-a-skill; do
     OUT=$(k order new G-$r recipe=$r mode=guided 2>&1); RC=$?
-    eq $RC 0 "$r guided in a manual-only project"
-    OUT=$(k order new M-$r recipe=$r mode=manual 2>&1); RC=$?
-    eq $RC 1 "$r manual refused"
+    eq $RC 0 "$r guided in a co-write-only project"
+    OUT=$(k order new W-$r recipe=$r mode=co-write 2>&1); RC=$?
+    eq $RC 1 "$r co-write refused"
     has "$OUT" "$r runs only guided" "$r refusal names it"
     OUT=$(k order new D-$r recipe=$r 2>&1); RC=$?
-    eq $RC 1 "$r with the default manual mode refused"
+    eq $RC 1 "$r with the default co-write mode refused"
   done
   mkline
   OUT=$(k order new A recipe=enforce mode=auto 2>&1); RC=$?
@@ -1068,6 +1057,23 @@ enforce_and_change_a_skill_run_only_guided() {
   eq $RC 1 'a recipe change onto an auto order refused'
   OUT=$(k order set X recipe=enforce mode=guided 2>&1); RC=$?
   eq $RC 0 'a recipe change with mode guided'
+}
+
+bespoke_runs_only_co_write() {
+  mkline
+  k order new C recipe=bespoke mode=co-write > /dev/null
+  eq "$(ord C mode)" co-write 'co-write accepted'
+  local m
+  for m in guided auto; do
+    OUT=$(k order new X-$m recipe=bespoke mode=$m 2>&1); RC=$?
+    eq $RC 1 "$m refused where it is unlocked"
+    has "$OUT" 'bespoke runs only co-write' "$m refusal names it"
+  done
+  k order new A recipe=feature mode=auto > /dev/null
+  OUT=$(k order set A recipe=bespoke 2>&1); RC=$?
+  eq $RC 1 'a recipe change onto an auto order refused'
+  OUT=$(k order set A recipe=bespoke mode=co-write 2>&1); RC=$?
+  eq $RC 0 'a recipe change with mode co-write'
 }
 
 order_new_validates_before_it_writes_so_a_retry_is_not_blocked() {
@@ -1083,93 +1089,88 @@ order_new_validates_before_it_writes_so_a_retry_is_not_blocked() {
   OUT=$(k order new X notakv 2>&1); RC=$?
   eq $RC 1 'a bare word refused'
   isyes "[[ ! -e $BOOKDIR/orders/X.json ]]" 'no stray order for a bad field'
-  k order new X mode=manual > /dev/null
-  eq "$(ord X mode)" manual 'the retry creates the order'
+  k order new X mode=co-write > /dev/null
+  eq "$(ord X mode)" co-write 'the retry creates the order'
 }
 
-share_counts_manual_and_co_write_orders_made_ready_in_the_last_two_weeks() {
+share_counts_co_write_orders_made_ready_in_the_last_two_weeks() {
   mkline
-  mkorder A mode=manual > /dev/null; mkorder B mode=co-write > /dev/null; mkorder C > /dev/null; mkorder G mode=guided > /dev/null
-  mkorder D mode=manual > /dev/null; jqedit D '.ready_at = "2000-01-01T00:00:00"'
+  mkorder A mode=co-write > /dev/null; mkorder B mode=co-write > /dev/null; mkorder C > /dev/null; mkorder G mode=guided > /dev/null
+  mkorder D mode=co-write > /dev/null; jqedit D '.ready_at = "2000-01-01T00:00:00"'
   k order new N > /dev/null
   OUT=$(k share 2>&1)
-  has "$OUT" 'manual or co-write 2 of 4 orders made ready since' 'two of the four recent ready orders are manual or co-write'
+  has "$OUT" 'co-write 2 of 4 orders made ready since' 'two of the four recent ready orders are co-write'
 }
 
 orders_merged_before_modes_existed_unlock_nothing() {
   k line add $PROJ > /dev/null
   local i
   for i in 1 2 3 4 5 6; do k order new L$i status=done pr=$(prurl $i) > /dev/null; jqedit L$i 'del(.mode)'; done
-  eq "$(k modes)" manual 'six merges with no mode leave the project manual-only'
+  eq "$(k modes)" co-write 'six merges with no mode leave the project co-write-only'
 }
 
-two_manual_merges_unlock_co_write_three_co_write_merges_unlock_guided_and_five_guided_merges_unlock_auto() {
+three_co_write_merges_unlock_guided_and_five_guided_merges_unlock_auto() {
   k line add $PROJ > /dev/null
   local i
-  k order new M1 status=done earned=true pr=$(prurl 1) > /dev/null
   k order new open1 status=pr-open pr=$(prurl 99) > /dev/null
-  eq "$(k modes)" manual '1 merged manual order'
-  k order new M2 status=done earned=true pr=$(prurl 2) > /dev/null
-  eq "$(k modes)" $'manual\nco-write' '2 merged manual orders'
-  for i in 1 2; do k order new C$i status=done earned=true pr=$(prurl 1$i) mode=co-write > /dev/null; done
-  eq "$(k modes)" $'manual\nco-write' '2 merged co-write orders'
+  for i in 1 2; do k order new C$i status=done earned=true pr=$(prurl 1$i) > /dev/null; done
+  eq "$(k modes)" co-write '2 merged co-write orders'
   OUT=$(k order set open1 mode=guided 2>&1); RC=$?
   eq $RC 1 'guided still locked'
   has "$OUT" 'guided is locked: 2 of 3 merged co-write orders (guided_after)' 'unmet threshold'
-  k order new C3 status=done earned=true pr=$(prurl 13) mode=co-write > /dev/null
-  eq "$(k modes)" $'manual\nco-write\nguided' '3 merged co-write orders'
+  k order new C3 status=done earned=true pr=$(prurl 13) > /dev/null
+  eq "$(k modes)" $'co-write\nguided' '3 merged co-write orders'
   for i in 1 2 3 4; do k order new G$i status=done earned=true pr=$(prurl 2$i) mode=guided > /dev/null; done
-  eq "$(k modes)" $'manual\nco-write\nguided' '4 merged guided orders'
+  eq "$(k modes)" $'co-write\nguided' '4 merged guided orders'
   OUT=$(k order set open1 mode=auto 2>&1); RC=$?
   eq $RC 1 'auto still locked'
   has "$OUT" 'auto is locked: 4 of 5 merged guided orders (auto_after)' 'unmet threshold'
   k order new G5 status=done earned=true pr=$(prurl 25) mode=guided > /dev/null
-  eq "$(k modes)" $'manual\nco-write\nguided\nauto' '5 merged guided orders'
+  eq "$(k modes)" $'co-write\nguided\nauto' '5 merged guided orders'
   k order set open1 mode=auto > /dev/null
   eq "$(ord open1 mode)" auto 'auto accepted'
 }
 
 a_threshold_set_on_the_line_replaces_its_default() {
   k line add $PROJ > /dev/null
-  k line set proj co-write_after=0 guided_after=1 > /dev/null
-  eq "$(k modes)" $'manual\nco-write' 'co-write unlocked with no merge'
-  k order new C1 status=done earned=true pr=$(prurl 1) mode=co-write > /dev/null
-  eq "$(k modes)" $'manual\nco-write\nguided' 'one merged co-write order unlocks guided'
+  k line set proj guided_after=1 > /dev/null
+  eq "$(k modes)" co-write 'guided locked with no merge'
+  k order new C1 status=done earned=true pr=$(prurl 1) > /dev/null
+  eq "$(k modes)" $'co-write\nguided' 'one merged co-write order unlocks guided'
 }
 
 an_unstamped_or_unearned_merge_counts_toward_no_unlock() {
   k line add $PROJ > /dev/null
   local i
   for i in 1 2 3 4 5 6; do k order new G$i status=done pr=$(prurl $i) > /dev/null; jqedit G$i '.mode = "guided"'; done
-  eq "$(k modes)" manual 'six merged guided orders with no stamp and no manual merge'
+  eq "$(k modes)" co-write 'six merged guided orders with no stamp and no co-write merge'
   k order new X > /dev/null
   OUT=$(k order set X mode=auto 2>&1); RC=$?
   eq $RC 1 'auto refused'
-  has "$OUT" 'auto is locked: guided is locked: co-write is locked: 0 of 2 merged manual orders (co-write_after)' 'names the lowest lock'
-  for i in 1 2; do k order new M$i status=done earned=true pr=$(prurl 1$i) > /dev/null; done
-  for i in 1 2 3; do k order new C$i status=done pr=$(prurl 3$i) > /dev/null; jqedit C$i '.mode = "co-write"'; done
-  eq "$(k modes)" $'manual\nco-write' 'two earned manual orders, co-write orders unstamped'
+  has "$OUT" 'auto is locked: guided is locked: 0 of 3 merged co-write orders (guided_after)' 'names the lowest lock'
+  for i in 1 2 3; do k order new C$i status=done pr=$(prurl 3$i) > /dev/null; done
+  eq "$(k modes)" co-write 'co-write orders unstamped'
   for i in 1 2 3; do jqedit C$i '.earned = true'; done
-  eq "$(k modes)" $'manual\nco-write\nguided' 'three earned co-write orders, guided orders unstamped'
+  eq "$(k modes)" $'co-write\nguided' 'three earned co-write orders, guided orders unstamped'
   for i in 1 2 3 4 5; do jqedit G$i '.earned = false'; done
-  eq "$(k modes)" $'manual\nco-write\nguided' 'five unearned guided orders'
+  eq "$(k modes)" $'co-write\nguided' 'five unearned guided orders'
   for i in 1 2 3 4 5; do jqedit G$i '.earned = true'; done
-  eq "$(k modes)" $'manual\nco-write\nguided\nauto' 'earned manual, co-write and guided orders'
+  eq "$(k modes)" $'co-write\nguided\nauto' 'earned co-write and guided orders'
 }
 
 closing_an_order_stamps_whether_its_mode_was_unlocked_then() {
   k line add $PROJ > /dev/null
   k order new A > /dev/null
   k order close A > /dev/null
-  eq "$(ord A earned)" true 'manual is always unlocked'
+  eq "$(ord A earned)" true 'co-write is always unlocked'
   k order new B > /dev/null
   jqedit B '.mode = "guided"'
   k order close B > /dev/null
   eq "$(ord B earned)" false 'guided closed while locked'
   k order new W > /dev/null
-  jqedit W '.mode = "co-write"'
+  jqedit W '.mode = "manual"'
   k order close W > /dev/null
-  eq "$(ord W earned)" false 'co-write closed while locked'
+  eq "$(ord W earned)" false 'a mode that no longer exists earns nothing'
   k order new C recipe=catering > /dev/null
   k order close C > /dev/null
   eq "$(ord C earned)" false 'a catering order earns nothing'
@@ -1177,10 +1178,9 @@ closing_an_order_stamps_whether_its_mode_was_unlocked_then() {
 
 order_next_prints_the_oldest_ready_order_of_a_mode_by_when_it_became_ready() {
   mkline
-  k order new LATE recipe=feature mode=manual > /dev/null
-  mkorder EARLY mode=manual > /dev/null
+  k order new LATE recipe=feature mode=co-write > /dev/null
+  mkorder EARLY mode=co-write > /dev/null
   mkorder G mode=guided > /dev/null
-  mkorder C mode=co-write > /dev/null
   mkorder A > /dev/null
   nap 5
   k order set LATE status=ready > /dev/null
@@ -1188,20 +1188,21 @@ order_next_prints_the_oldest_ready_order_of_a_mode_by_when_it_became_ready() {
   local stamp=$(ord EARLY ready_at)
   k order set EARLY status=ready > /dev/null
   eq "$(ord EARLY ready_at)" $stamp 'stamped once'
-  eq "$(k order next manual)" EARLY 'manual'
+  eq "$(k order next co-write)" EARLY 'co-write'
   eq "$(k order next guided)" G 'guided'
-  eq "$(k order next co-write)" C 'co-write'
   k order set EARLY status=cooking > /dev/null
-  eq "$(k order next manual)" LATE 'a claimed order is not next'
+  eq "$(k order next co-write)" LATE 'a claimed order is not next'
 }
 
 order_next_exits_non_zero_when_nothing_waits_and_refuses_auto() {
   mkline; mkorder A > /dev/null
-  OUT=$(k order next manual 2>&1); RC=$?
+  OUT=$(k order next co-write 2>&1); RC=$?
   eq $RC 1 'exit code'
-  has "$OUT" 'no ready manual order' 'message'
+  has "$OUT" 'no ready co-write order' 'message'
   OUT=$(k order next auto 2>&1); RC=$?
   eq $RC 1 'auto refused'
+  OUT=$(k order next manual 2>&1); RC=$?
+  eq $RC 1 'manual refused'
 }
 
 # --- mode overrides ---------------------------------------------------------------
@@ -1209,14 +1210,14 @@ order_next_exits_non_zero_when_nothing_waits_and_refuses_auto() {
 overrides_lists_this_projects_orders_with_a_mode_override_oldest_first_and_status_never_shows_them() {
   mkline
   mkorder B > /dev/null; mkorder A > /dev/null; mkorder C > /dev/null
-  print -r -- $'kept manual:\nthe user asked' > $CASE/why
+  print -r -- $'kept co-write:\nthe user asked' > $CASE/why
   k order set A mode_override=@$CASE/why > /dev/null
-  k order set B 'mode_override=guided asked for, manual chosen' > /dev/null
+  k order set B 'mode_override=guided asked for, co-write chosen' > /dev/null
   git clone -q $CASE/origin.git $CASE/other 2>/dev/null
   ( cd $CASE/other && zsh $KITCHEN line add $CASE/other > /dev/null && zsh $KITCHEN order new Z mode_override=theirs > /dev/null )
-  eq "$(k overrides)" $'B  guided asked for, manual chosen\nA  kept manual: the user asked' 'one line each, oldest first, this project only'
+  eq "$(k overrides)" $'B  guided asked for, co-write chosen\nA  kept co-write: the user asked' 'one line each, oldest first, this project only'
   OUT=$(k status 2>&1)
-  lacks "$OUT" 'kept manual' 'not in status'
+  lacks "$OUT" 'kept co-write' 'not in status'
   lacks "$OUT" 'decided' 'not among decisions'
 }
 
@@ -1232,12 +1233,18 @@ order_withdraw_and_the_review_queue_are_gone() {
   has "$OUT" 'A is ready, not dropped' 'message'
 }
 
-signoff_brings_back_a_dropped_order() {
-  mkline; mkorder A status=86 reason=nope > /dev/null
-  k signoff A 'do it after all' > /dev/null
+signoff_brings_back_a_dropped_order_keeping_its_intake_answer() {
+  mkline
+  print -r -- $'scope: the settings page\nmode: auto' > $CASE/intake
+  print -r -- 'do it after all' > $CASE/back
+  mkorder A status=86 reason=nope answer=@$CASE/intake > /dev/null
+  k signoff A @$CASE/back > /dev/null
   eq "$(ord A status)" ready status
-  eq "$(ord A answer)" 'do it after all' answer
+  eq "$(ord A answer)" $'scope: the settings page\nmode: auto\nBrought back: do it after all' 'the intake answer, then the new words'
   eq "$(ord A retries)" 0 retries
+  mkorder B status=86 reason=nope > /dev/null
+  k signoff B 'do it after all' > /dev/null
+  eq "$(ord B answer)" 'Brought back: do it after all' 'an order with no intake answer'
 }
 
 # --- filed tickets ------------------------------------------------------------------
@@ -1256,7 +1263,7 @@ a_filed_follow_up_ticket_is_stored_on_the_order_and_shown_in_status() {
 # --- handoff ------------------------------------------------------------------------
 
 handoff_only_opens_the_worktree_in_a_new_window() {
-  mkline; mkorder A mode=manual > /dev/null; mkwt A
+  mkline; mkorder A mode=co-write > /dev/null; mkwt A
   victim; local v=$(<$VICTIM_FILE)
   OUT=$( export CLAUDE_PID=$v CLAUDE_CODE_SESSION_ID=sess-9; k handoff A 2>&1 ); RC=$?
   eq $RC 0 'exit code'
@@ -1268,11 +1275,11 @@ handoff_only_opens_the_worktree_in_a_new_window() {
   kill $v 2>/dev/null
 }
 
-handoff_refuses_an_order_that_is_not_manual_or_has_no_worktree() {
-  mkline; mkorder A mode=guided > /dev/null; mkorder M mode=manual > /dev/null; mkwt A
+handoff_refuses_an_order_that_is_not_co_write_or_has_no_worktree() {
+  mkline; mkorder A mode=guided > /dev/null; mkorder M mode=co-write > /dev/null; mkwt A
   OUT=$(k handoff A 2>&1); RC=$?
   eq $RC 1 'guided exit code'
-  has "$OUT" 'A is not a manual order' 'guided message'
+  has "$OUT" 'A is not a co-write order' 'guided message'
   OUT=$(k handoff M 2>&1); RC=$?
   eq $RC 1 'no worktree exit code'
   has "$OUT" 'no worktree at' 'no worktree message'
@@ -1368,34 +1375,34 @@ an_open_pr_on_a_catering_order_gets_follow_ups() {
 order_next_skips_orders_waiting_on_their_after_list_and_catering_orders() {
   mkline
   mkorder B status=pr-open > /dev/null
-  mkorder A mode=manual 'after=["B"]' > /dev/null
-  mkorder C mode=manual recipe=catering > /dev/null
-  mkorder M mode=manual > /dev/null
-  eq "$(k order next manual)" M 'neither the waiting order nor the catering one'
+  mkorder A mode=co-write 'after=["B"]' > /dev/null
+  mkorder C mode=co-write recipe=catering > /dev/null
+  mkorder M mode=co-write > /dev/null
+  eq "$(k order next co-write)" M 'neither the waiting order nor the catering one'
   k order set M status=cooking > /dev/null
-  OUT=$(k order next manual 2>&1); RC=$?
+  OUT=$(k order next co-write 2>&1); RC=$?
   eq $RC 1 'nothing else is next'
   k order set B status=done > /dev/null
-  eq "$(k order next manual)" A 'once B is done'
+  eq "$(k order next co-write)" A 'once B is done'
 }
 
 status_lists_skeleton_deployments_first_and_hides_orders_waiting_on_their_after_list() {
   mkline
   mkorder X status=pr-open > /dev/null
   mkorder G mode=guided > /dev/null
-  mkorder M mode=manual > /dev/null
-  mkorder D mode=manual catering=E1 stage=build > /dev/null
+  mkorder M mode=co-write > /dev/null
+  mkorder D mode=co-write catering=E1 stage=build > /dev/null
   mkorder S1 mode=guided catering=E1 stage=skeleton > /dev/null
-  mkorder S2 mode=manual catering=E1 stage=skeleton 'after=["X"]' > /dev/null
-  mkorder C mode=manual recipe=catering > /dev/null
-  mkorder P mode=manual status=pr-open pr=$(prurl 1) catering=E1 > /dev/null
+  mkorder S2 mode=co-write catering=E1 stage=skeleton 'after=["X"]' > /dev/null
+  mkorder C mode=co-write recipe=catering > /dev/null
+  mkorder P mode=co-write review=true status=pr-open pr=$(prurl 1) catering=E1 > /dev/null
   OUT=$(k status 2>&1)
   local -a rows=( ${(M)${(f)OUT}:#  READY *} )
   eq $#rows 5 'ready rows'
   has $rows[1] 'READY     S1  skeleton  [E1]  approved' 'skeleton first, whatever its mode'
-  has $rows[2] 'READY     M  manual  approved' 'manual next'
-  has $rows[3] 'READY     D  manual  [E1]  approved' 'a deployment names its catering order'
-  has $rows[4] 'READY     C  manual  approved' 'the catering order'
+  has $rows[2] 'READY     M  co-write  approved' 'co-write next'
+  has $rows[3] 'READY     D  co-write  [E1]  approved' 'a deployment names its catering order'
+  has $rows[4] 'READY     C  co-write  approved' 'the catering order'
   has $rows[4] '[catering]' 'catering tag'
   has $rows[5] 'READY     G  guided  approved' 'guided last'
   lacks "$OUT" 'S2' 'waits on X'
@@ -1404,7 +1411,7 @@ status_lists_skeleton_deployments_first_and_hides_orders_waiting_on_their_after_
 }
 
 stage_shows_the_prs_change_staged_in_a_review_worktree_and_rebuilds_it() {
-  mkline; mkorder D mode=manual status=pr-open pr=$(prurl 1) catering=E1 > /dev/null
+  mkline; mkorder D mode=co-write status=pr-open pr=$(prurl 1) catering=E1 > /dev/null
   mkwt D; wtcommit D src/a.txt two; wtcommit D new/b.txt x
   advance_base other.txt
   local rv=$(wt review-D)
@@ -1427,8 +1434,8 @@ stage_shows_the_prs_change_staged_in_a_review_worktree_and_rebuilds_it() {
 
 stage_refuses_an_order_that_is_not_a_catering_deployment() {
   mkline
-  mkorder A mode=manual status=pr-open > /dev/null; mkwt A
-  mkorder D mode=manual catering=E1 > /dev/null; mkwt D
+  mkorder A mode=co-write status=pr-open > /dev/null; mkwt A
+  mkorder D mode=co-write catering=E1 > /dev/null; mkwt D
   OUT=$(k stage A 2>&1); RC=$?
   eq $RC 1 'plain order exit code'
   has "$OUT" 'A is not a catering deployment' 'plain order message'

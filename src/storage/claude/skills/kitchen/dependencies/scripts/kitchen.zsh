@@ -4,7 +4,7 @@
 # only through this script, so the format lives in one place.
 #
 # State lives in ~/.claude-artifacts/workflows/kitchen/<slug>/ (user lifecycle):
-#   line.json          project path, capacity, and the unlock thresholds co-write_after, guided_after and auto_after
+#   line.json          project path, capacity, and the unlock thresholds guided_after and auto_after
 #   orders/<KEY>.json  one order per ticket
 #   catches.tsv        date key taster class note source
 #   promoted.tsv       class ticket time
@@ -19,16 +19,16 @@
 #   kitchen signoff KEY ANSWER...            bring a dropped order back
 #   kitchen modes                            the modes this project has unlocked
 #   kitchen overrides                        this project's orders that carry a mode_override, oldest first
-#   kitchen share                            how many of this project's orders made ready in the last 14 days are manual or co-write
+#   kitchen share                            how many of this project's orders made ready in the last 14 days are co-write
 #   kitchen calls                            how many calls the user made at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
-#   kitchen handoff KEY                      open a manual order's worktree in a new VS Code window
+#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
 #   kitchen order new KEY [field=value...]   create an order in the current project
 #   kitchen order set KEY field=value...     update fields
 #   kitchen order claim KEY                  mark the order as worked by this session; refused while another holds it; an auto order becomes guided, except at the skeleton or calls stage
-#   kitchen order next MODE                  key of the project's oldest ready order of that mode (manual, co-write or guided)
+#   kitchen order next MODE                  key of the project's oldest ready order of that mode (co-write or guided)
 #   kitchen order base KEY|-                 the branch the order's work starts from and merges into; - for this repo's
 #   kitchen order pr KEY URL                 record the PR and hand it to the scheduler
 #   kitchen order verify KEY                 hand the PR to the scheduler for a verdict from a session that did not write it
@@ -64,7 +64,7 @@ WS_DIR="${KITCHEN_WORKSPACES:-${0:A:h:h:h}/workspaces}"
 MAX_RETRIES=3
 LIMIT_WAIT=1800
 KILL_AFTER=300
-typeset -A UNLOCK_AFTER=(co-write 2 guided 3 auto 5)
+typeset -A UNLOCK_AFTER=(guided 3 auto 5)
 DEFAULT_MINUTES='{"cook":360,"follow":120,"verify":90}'
 # A session with no side effect this long is stuck: no order update, no commit or reset in its worktree.
 DEFAULT_STALL='{"cook":60,"follow":45,"verify":45}'
@@ -224,8 +224,7 @@ order_base() { # ORDER-FILE: the order's own base, else its project's
 lock_reason() { # DIR MODE: why the project has not unlocked MODE; nothing when it has
   local need=${2}_after prev merged=0
   case $2 in
-    manual) return 0 ;;
-    co-write) prev=manual ;;
+    co-write) return 0 ;;
     guided) prev=co-write ;;
     auto) prev=guided ;;
     *) print -- "$2 is not a mode"; return 0 ;;
@@ -241,26 +240,29 @@ lock_reason() { # DIR MODE: why the project has not unlocked MODE; nothing when 
 
 NO_CODE_RECIPES=(investigation prototype eval runtime-forensics trace-forensics multi-phase-plan)
 GUIDED_ONLY_RECIPES=(enforce change-a-skill)
+CO_WRITE_ONLY_RECIPES=(bespoke)
 
 check_mode() { # DIR MODE [RECIPE]: die unless MODE is one the project has unlocked and the recipe allows
-  [[ $2 == (manual|co-write|guided|auto) ]] || die "mode is manual, co-write, guided, or auto, not $2"
+  [[ $2 == (co-write|guided|auto) ]] || die "mode is co-write, guided, or auto, not $2"
   (( ${GUIDED_ONLY_RECIPES[(Ie)${3:-}]} )) && { [[ $2 == guided ]] || die "$3 runs only guided"; return 0; }
+  (( ${CO_WRITE_ONLY_RECIPES[(Ie)${3:-}]} )) && { [[ $2 == co-write ]] || die "$3 runs only co-write"; return 0; }
+  (( ${NO_CODE_RECIPES[(Ie)${3:-}]} )) && [[ $2 == co-write ]] && die "$3 runs guided or auto, not co-write"
   # the lock builds trust in code the line writes, so a recipe that ships none may always run guided
   [[ $2 == guided && -n ${3:-} ]] && (( ${NO_CODE_RECIPES[(Ie)$3]} )) && return 0
   local why=$(lock_reason $1 $2)
   [[ -z $why ]] || die $why
 }
 
-share() { # this project's practice share, for intake's practice pick: manual and co-write orders among those made ready in the last 14 days
+share() { # this project's practice share, for intake's practice pick: co-write orders among those made ready in the last 14 days
   local slug; slug=$(slug_here) || exit 1
   local since=$(strftime '%Y-%m-%dT%H:%M:%S' $(( EPOCHSECONDS - 14 * 86400 )))
-  orders_json $slug | jq -r --arg s "$since" 'map(select((.ready_at // "") > $s)) | "manual or co-write \(map(select(.mode == "manual" or .mode == "co-write")) | length) of \(length) orders made ready since \($s[0:10])"'
+  orders_json $slug | jq -r --arg s "$since" 'map(select((.ready_at // "") > $s)) | "co-write \(map(select(.mode == "co-write")) | length) of \(length) orders made ready since \($s[0:10])"'
 }
 
 modes() { # the modes the current project has unlocked
   local slug; slug=$(slug_here) || exit 1
   local m
-  for m in manual co-write guided auto; do [[ -z $(lock_reason $BOOK/$slug $m) ]] && print -- $m; done
+  for m in co-write guided auto; do [[ -z $(lock_reason $BOOK/$slug $m) ]] && print -- $m; done
   return 0
 }
 
@@ -286,7 +288,7 @@ order_set() { # KEY field=value...
     [[ $kv == mode=* ]] && mode_given=1
   done
   # a recipe that allows only some modes holds the mode the order keeps
-  [[ -n $recipe_given && -z $mode_given && -z ${MODE_FORCE:-} ]] && check_mode ${f:h:h} $(jq -r '.mode // "manual"' $f) $recipe
+  [[ -n $recipe_given && -z $mode_given && -z ${MODE_FORCE:-} ]] && check_mode ${f:h:h} $(jq -r '.mode // "co-write"' $f) $recipe
   for kv in "$@"; do
     check_kv ${f:h:h} $kv $recipe
     field=${kv%%=*}
@@ -309,11 +311,11 @@ order_new() { # SLUG KEY [field=value...]
     [[ $kv == recipe=* ]] && recipe=${kv#recipe=}
     [[ $kv == mode=* ]] && mode_given=1
   done
-  [[ -n $recipe && -z $mode_given ]] && check_mode $BOOK/$slug manual $recipe
+  [[ -n $recipe && -z $mode_given ]] && check_mode $BOOK/$slug co-write $recipe
   for kv in "$@"; do check_kv $BOOK/$slug $kv $recipe; done
   mkdir -p $BOOK/$slug/orders
   jq -n --arg k $key --arg t "$(now_iso)" \
-    '{key:$k, status:"new", mode:"manual", recipe:null, review:false,
+    '{key:$k, status:"new", mode:"co-write", recipe:null, review:false,
       retries:0, retry_after:0, pid:0, phase:null, station:[], done_when:[], decisions:[], created:$t, updated:$t}' \
     > $BOOK/$slug/orders/$key.json
   (( $# )) && order_set $key "$@"
@@ -351,7 +353,7 @@ proc_table() { # one ps snapshot into PROC_PARENT, PROC_NAME and PROC_ARGS by pi
 }
 
 user_held() { # ORDER-FILE: true when a session the user started holds the order: not an auto order's cook session, nor a follow-up or verify; a skeleton, or an order held for the user's calls, is always the user's
-  jq -r '((.mode // "manual") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook"' $1
+  jq -r '((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook"' $1
 }
 
 claim() { # KEY: mark the order as worked by the Claude session this runs in
@@ -401,7 +403,7 @@ close_order() { # KEY: mark the order done and move its ticket (catering's epic)
   fi
   # a catering order's mode is only the default, so its docs PR unlocks nothing
   local earned=true
-  [[ $(jq -r .recipe $f) == catering || -n $(lock_reason ${f:h:h} $(jq -r '.mode // "manual"' $f)) ]] && earned=false
+  [[ $(jq -r .recipe $f) == catering || -n $(lock_reason ${f:h:h} $(jq -r '.mode // "co-write"' $f)) ]] && earned=false
   order_set $1 status=done earned=$earned
 }
 
@@ -456,12 +458,12 @@ status() { # this project: what waits on the user, what is ready to start, what 
     ( (map(select(.status == "86")) | map(.key)) as $gone | map(select(.status == "ready"))[]
       | ((.after // []) - ((.after // []) - $gone)) as $by | select($by | length > 0)
       | "  BLOCKED   \(.key)  waits on dropped \($by | join(", "))" ),
-    ( map(select(.status == "pr-open" and (.review or .mode == "manual"))) | sort_by(.updated)[]
+    ( map(select(.status == "pr-open" and .review)) | sort_by(.updated)[]
       | "  REVIEW    \(.key)\(if .recipe == "catering" then "  [catering]" else "" end)  \(.pr)\(if .review_why then "  (\(.review_why))" else "" end)\(if .builder then "  kitchen review \(.key)" else "" end)\(if .catering then "  kitchen stage \(.key)" else "" end)" ),
     ( (map(select(.status == "done")) | map(.key)) as $done
       | map(select(.status == "ready" and (((.after // []) - $done) | length) == 0)) as $ready
-      | ("calls", "skeleton", "manual", "co-write", "guided") as $m
-      | $ready | map(select(if $m == "calls" or $m == "skeleton" then .stage == $m else .stage != "skeleton" and .stage != "calls" and (.mode // "manual") == $m end)) | sort_by(.ready_at // .created)[]
+      | ("calls", "skeleton", "co-write", "guided") as $m
+      | $ready | map(select(if $m == "calls" or $m == "skeleton" then .stage == $m else .stage != "skeleton" and .stage != "calls" and (.mode // "co-write") == $m end)) | sort_by(.ready_at // .created)[]
       | "  READY     \(.key)  \($m)\(if .catering then "  [\(.catering)]" else "" end)  approved \((.ready_at // .created)[0:16])\(if .recipe == "catering" then "  [catering]" else "" end)  \(.question // .summary // "")" ),
     ( map(select(.updated > $s)) as $new
       | ( $new | map(select(.status == "done" and .pr))[]
@@ -499,7 +501,11 @@ signoff() { # KEY [answer...]: bring a dropped order back
   # bringing back an order whose PR you closed starts it over with a new PR
   local -a extra=()
   [[ $(jq -r '.reason // ""' $f) == 'PR closed without merging'* ]] && extra=(pr=)
-  order_set $key status=$next "answer=$*" retries=0 retry_after=0 $extra
+  # what the user agreed at intake still binds the order, so their words now are added to it
+  text_of "$*"
+  local answer="Brought back: $REPLY" old=$(jq -r '.answer // ""' $f)
+  [[ -n $old ]] && answer=$old$'\n'$answer
+  order_set $key status=$next "answer=$answer" retries=0 retry_after=0 $extra
 }
 
 # --- lines --------------------------------------------------------------------
@@ -739,9 +745,6 @@ flag_review() { # KEY REASON...: flag the order for the user's review; a reason 
 sample() { # KEY: what this PR needs before it merges, run from its worktree: rebase, regate, fix, verify, review, or no
   local f; f=$(need_order $1) || exit 1
   local now
-  # the user merges a manual order's PR, approved or not, so it waits on them whatever the check below finds
-  local manual=
-  if [[ $(jq -r '.mode // "manual"' $f) == manual ]]; then manual=1; flag_review $1 "manual order: the user merges it"; fi
   [[ -n $(each_repo $f rebase_needed) ]] && { print -- rebase; return 0; }
   now=$(change_id $f) || exit 1
   [[ $now == $(jq -r '.gated // "none"' $f) ]] || { print -- regate; return 0; }
@@ -756,17 +759,17 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   [[ -n $judged ]] && why+=("judged: $judged")
   (( $#why )) && flag_review $1 $why
   # the user's approval holds while the change is the one they approved
-  if [[ -z $manual && $now == $(jq -r '.approved // "none"' $f) ]]; then print -- no
-  elif [[ -n $manual || $(jq -r .review $f) == true ]]; then print -- review
+  if [[ $now == $(jq -r '.approved // "none"' $f) ]]; then print -- no
+  elif [[ $(jq -r .review $f) == true ]]; then print -- review
   else print -- no; fi
 }
 
 order_next() { # MODE: key of the current project's oldest ready order of that mode, by when it became ready
-  [[ $1 == (manual|co-write|guided) ]] || die "next takes manual, co-write, or guided, not $1"
+  [[ $1 == (co-write|guided) ]] || die "next takes co-write or guided, not $1"
   local slug; slug=$(slug_here) || exit 1
   # the user starts a catering order with take, and an order waits until every order in its after list is done
   local key=$(orders_json $slug | jq -r --arg m $1 '(map(select(.status == "done")) | map(.key)) as $done
-    | map(select(.status == "ready" and .pid == 0 and (.mode // "manual") == $m and .recipe != "catering" and (((.after // []) - $done) | length) == 0))
+    | map(select(.status == "ready" and .pid == 0 and (.mode // "co-write") == $m and .recipe != "catering" and (((.after // []) - $done) | length) == 0))
     | sort_by(.ready_at // .created) | .[0].key // empty')
   [[ -n $key ]] || die "no ready $1 order in $slug"
   print -- $key
@@ -779,11 +782,11 @@ filed() { # KEY TICKET WHY: a follow-up ticket filed for the order
     --arg t "$(now_iso)" --arg k "${2:?TICKET}" --arg w "$why"
 }
 
-handoff() { # KEY: open the manual order's worktree in a new VS Code window
+handoff() { # KEY: open the co-write order's worktree in a new VS Code window
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local slug; slug=$(slug_here) || exit 1
   [[ ${f:h:h:t} == $slug ]] || die "$1 is not an order of $slug"
-  [[ $(jq -r '.mode // ""' $f) == manual ]] || die "$1 is not a manual order"
+  [[ $(jq -r '.mode // ""' $f) == co-write ]] || die "$1 is not a co-write order"
   local wt=$(wt_dir ${f:h:h} $1)
   [[ -d $wt ]] || die "no worktree at $wt"
   code -n $wt < /dev/null || die "could not open $wt with code"
@@ -1117,7 +1120,7 @@ reap() { # SLUG: settle every session that ended since the last pass; stop one p
   local -a live
   proc_table
   orders_json $slug | jq -r --arg us $'\x1f' --argjson lim "$lim" --argjson stall "$stall" '.[] | select(.pid > 0)
-      | [.key, .status, (.pid|tostring), (.phase // "-"), ((((.mode // "manual") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook")|tostring), (.log // "-"), (if (.pr // "") == "" then "-" else .pr end),
+      | [.key, .status, (.pid|tostring), (.phase // "-"), ((((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook")|tostring), (.log // "-"), (if (.pr // "") == "" then "-" else .pr end),
          (.recipe // "-"), ((.started // 0)|tostring), (.session // "-"), (.claimed_from // "-"),
          (($lim[.phase // ""] // 0)|tostring), ((.handed // 0)|tostring), ((.touched // 0)|tostring),
          ((.stop_at // 0)|tostring), (($stall[.phase // ""] // 0)|tostring), ((.verified_at // 0)|tostring)] | join($us)' |

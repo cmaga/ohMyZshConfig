@@ -20,7 +20,7 @@ Open the task list with one entry per phase before launching anything.
 
 ## Phase B: Fan out
 
-Spawn all N workers in one message as `general-purpose` agents with the step 3 model and `isolation: "worktree"`, each brief naming the branch or commit the worker checks out first. Leave out the worktree only for a worker that runs nothing from the checkout and writes nothing.
+Spawn all N workers in one message as their step 3 role's agent, with the step 3 model and `isolation: "worktree"`, each brief naming the branch or commit the worker checks out first. Leave out the worktree only for a worker that runs nothing from the checkout and writes nothing.
 
 Every brief stands alone. Include the goal, scope, exact slice or race arm, how to verify, and what to report. Reports use `PASS`, `ISSUES`, or `BLOCKED` with evidence. A worker that can prove a defect reports `ISSUES` and lists every issue it can prove, not only the first.
 

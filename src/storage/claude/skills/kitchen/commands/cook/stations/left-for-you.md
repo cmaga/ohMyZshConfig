@@ -1,6 +1,6 @@
 # Left for you
 
-A PR is finished code: no question rides on it. The design calls that are the user's were put to them before the code, at the [chef's table](chefs-table.md). What only the user can decide after that is asked in the session when they are there (`manual` and `guided`) and decided by the escalation agent when they are not (`auto`), so an `auto` order past the chef's table reaches its PR unless it cannot run at all ([Autonomy](../../../SKILL.md#autonomy)). This is how a candidate is routed.
+A PR is finished code: no question rides on it. The design calls that are the user's were put to them before the code, at the [chef's table](chefs-table.md). What only the user can decide after that is asked in the session when they are there (`co-write` and `guided`) and decided by the escalation agent when they are not (`auto`), so an `auto` order past the chef's table reaches its PR unless it cannot run at all ([Autonomy](../../../SKILL.md#autonomy)). This is how a candidate is routed.
 
 ## Discovered issues
 
@@ -9,7 +9,7 @@ A problem found mid-order is routed when found, never parked as prose.
 - **Fix it.** The one question is whether the fix can ride this branch, not whether it is in scope. This is the cheapest moment the fix will ever have.
 - Leave it only when it genuinely cannot ride: a different subsystem, a design decision the user owns, a scope that would double the diff. If your own answer is that it rides, that answer is final: fold it. Otherwise it is a triage candidate, with your recommendation and why it could not ride. A third candidate means re-asking whether any could have been fixed.
 - **Search before proposing.** `ticket.zsh search "<terms>"` through the `ticket-provider` skill, once per distinctive term, then read every close candidate with `ticket.zsh get`; search component and file names too. An existing ticket ends the matter: cite its key.
-- **A fix that cannot ride becomes a ticket.** In `auto`, file it through the `ticket-provider` skill without asking, record it with `kitchen.zsh filed <KEY> <TICKET> <WHY>`, and cite it in the PR description under Approach. That is safe because a ticket enters the line only when the user takes it. In `guided`, ask the user whether to file it, as [below](#with-the-user-here).
+- **A fix that cannot ride becomes a ticket.** In `auto`, file it through the `ticket-provider` skill without asking, record it with `kitchen.zsh filed <KEY> <TICKET> <WHY>`, and cite it in the PR description under Approach. That is safe because a ticket enters the line only when the user takes it. In `co-write` or `guided`, ask the user whether to file it, as [below](#with-the-user-here).
 - **Before adding a validator that refuses a configuration, grep the tests for the field it would refuse.** A defect-guard test is the record of *we tried that*.
 
 ## What qualifies
@@ -35,7 +35,6 @@ Each `escalate` then goes by the order's mode:
 
 - **`auto`**: a fix that cannot ride is filed as a ticket and cited in the PR, as above. A Design finding or a product call is decided by the escalation agent's own recommendation, recorded with `kitchen.zsh decide`, listed in the PR description under Approach, and sets `review=true "review_why=decided alone: <the call>"`. A better design than the decided one, or a change to what the ticket says to keep, is never made: build the decided one, file the alternative as a follow-up ticket with `kitchen.zsh filed`, and cite it in the PR.
 - **`co-write` and `guided`**: asked of the user, as below, a better design or a change to what the ticket keeps included.
-- **`manual`**: the user writes the code; the gate reports these as findings.
 
 ## The cap
 

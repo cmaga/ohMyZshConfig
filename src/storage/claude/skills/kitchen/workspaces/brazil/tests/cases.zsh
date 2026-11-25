@@ -27,7 +27,7 @@ bzws() {
   bzremote PkgA; bzremote PkgB; bztesting PkgB
   cp $BZ/stubs/{brazil,cr} $SB/bin/
   kw $WS line add $WS --workspace brazil > /dev/null 2>&1
-  kw $WS line set ws co-write_after=0 guided_after=0 auto_after=0 > /dev/null 2>&1
+  kw $WS line set ws guided_after=0 auto_after=0 > /dev/null 2>&1
 }
 bzorder() { # KEY [field=value...]: an auto order on one version set, PkgA on mainline and PkgB on testing
   kw $WS order new $1 status=ready recipe=feature mode=auto version_set=ARCardinalUWC/development \

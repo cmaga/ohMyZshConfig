@@ -16,7 +16,7 @@ That covers sessions (`<session>.jsonl`) and their subagents (`<session>/subagen
 
 ## 2. Spawn three reviewers in parallel
 
-One message, three `Agent` calls. Each takes its role from [SKILL.md](../../SKILL.md#subagents), and none edits files. Reviewers look up the tickets, chat threads, and traces the transcript references, so give them a `general-purpose` agent, never `Explore`.
+One message, three `Agent` calls. Each takes its role from [SKILL.md](../../SKILL.md#subagents), and none edits files. Reviewers look up the tickets, chat threads, and traces the transcript references, so give them a `general-purpose` agent, never `Explore`. For the Tooling reviewer, the other family role means its fallback, a `general-purpose` agent on a Claude model other than this session's, since `deepseek-flash-agent` has no chat or ticket MCP tools.
 
 | Lens | Role | Prompt template |
 |---|---|---|

@@ -45,7 +45,7 @@ The final review answers each for every change; a yes holds the PR for my review
 
 ### Intake defaults
 
-- <e.g. Tickets labelled `design` or carrying a Figma link are manual.>
+- <e.g. Tickets labelled `design` or carrying a Figma link are guided.>
 
 ### Docs
 

@@ -2,7 +2,7 @@
 
 A new system, a new design, or a large refactor whose target design is unsettled. With the user, you agree the context and goals, investigate, settle a direction, and write three documents: the plan, for them or a team to review; the spec, a functional spec for agents; and the implementation plan, which puts every call an agent would make to the user now. The work then ships in deployments: one order and one PR each, its skeleton built with the user and its bodies in the project's highest unlocked mode. Once every deployment merged, the user runs `/kitchen cook <KEY>` once more, and the planning documents retire into documentation.
 
-Every stage of this order runs with the user, so it has no mode (its `mode` is only the default, and no rule for manual orders applies to it), and the scheduler never starts it. Every row works in the order's worktree, `.claude/worktrees/<KEY>`, entered per [cook](../cook.md) steps 5 and 6, which pick up where an earlier session stopped. The documents live there, untracked, in the order's `docs` directory, and its deployments read them by that path, so the worktree stays until wrap-up.
+Every stage of this order runs with the user, so it has no mode (its `mode` is only the default), and the scheduler never starts it. Every row works in the order's worktree, `.claude/worktrees/<KEY>`, entered per [cook](../cook.md) steps 5 and 6, which pick up where an earlier session stopped. The documents live there, untracked, in the order's `docs` directory, and its deployments read them by that path, so the worktree stays until wrap-up.
 
 Find where it stands from the order's `stage` and its PR (the order's `pr`, or one the provider lists for the branch), whose state you read through the `git-provider` skill:
 

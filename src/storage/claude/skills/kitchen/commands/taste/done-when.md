@@ -12,7 +12,7 @@ An order's acceptance is its done-when. For a spec, unless it wrote an explicit 
 
 ## Who runs it
 
-**The parent, never the agent that built it.** That agent is the party that wants to be done.
+**The parent or a verify agent, never the agent that built it.** That agent is the party that wants to be done.
 
 ## How
 

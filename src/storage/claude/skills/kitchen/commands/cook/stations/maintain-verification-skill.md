@@ -9,7 +9,7 @@ A feature map rots the moment the app changes. This station is the upkeep loop f
 Pick one, and say which:
 
 - **clean.** Every feature got source and live coverage, and nothing is worth shipping. No branch, no PR.
-- **changed.** One PR ships proven doc, harness, or map corrections.
+- **changed.** Proven doc, harness, or map corrections ship per step 6.
 - **blocked.** Coverage could not finish or a proven fix could not ship safely. Say exactly what blocked it.
 
 ## Edit scope
@@ -33,8 +33,8 @@ Only edit the verification skill's own directory (its SKILL.md, features/, and a
 
    A doctor failure caused by skill drift is drift. Fix it under edit scope and retry once, restarting whatever the fix invalidated and nothing more, before calling the pass `blocked`. A feature that can't be reached is `verified-unreachable` only with the concrete prerequisite (auth, entitlement, OS, external state) and the route attempted. If the map omits that prerequisite, that's drift. Any harness fix from triage gets re-driven live before it ships. Final teardown happens after the last drive of the run, including those re-proofs, so nothing outlives the run (evidence stays, per the skill).
 
-5. **Triage.** A wrong or missing user-POV description is doc drift: fix it. Working behavior the harness can't drive is a harness gap: fix it. A harness fix follows the same helpers rule as generation (scripts executable, invocation documented in the skill body). App behavior that's actually broken is a product gap: record it for the user, and keep it out of this PR.
+5. **Triage.** A wrong or missing user-POV description is doc drift: fix it. Working behavior the harness can't drive is a harness gap: fix it. A harness fix follows the same helpers rule as generation (scripts executable, invocation documented in the skill body). App behavior that's actually broken is a product gap: record it for the user, and keep it out of the corrections.
 
-6. **Ship or stop.** For changed: one PR of proven corrections through the `git-provider` skill, with every changed file re-read first. For clean or blocked: no PR. Report the outcome and the coverage honestly.
+6. **Ship or stop.** For changed, re-read every changed file first. A verification skill git does not track (`git ls-files '.claude/skills/verify*'` prints nothing), the usual case, is corrected in place and left uncommitted. A tracked one gets one PR of the corrections through the `git-provider` skill. For clean or blocked, nothing ships. Report the outcome and the coverage honestly.
 
 Keep concise run notes (features covered, unreachable prerequisites, confirmed drift, outcome) in the session's scratchpad directory. Don't commit them.

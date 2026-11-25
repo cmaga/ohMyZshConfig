@@ -9,12 +9,11 @@ At `stage=skeleton` the user is here: only they start a deployment at this stage
 1. **Research the standards.** Per the [look it up](../../../../dependencies/principles/look-it-up.md) principle, the standard patterns for this stack and kind of feature, from current docs and practice, with sources; per the [how](../../stations/how.md) station, the patterns the project already uses where the deployment joins it. Present them one point at a time, per [catering](../catering.md#talking-to-the-user): the pattern, why it is the standard, and what it means for this skeleton. Where the project's pattern and the standard differ, the user picks.
 2. **Write the skeleton with the user, one part at a time**, per the [chef's table](../../stations/chefs-table.md#a-piece-with-no-precedent) station, from the [architect](../../stations/architect.md) station's sketch and at the paths in the skeleton task's Files: the modules, types, signatures, and stubs whose bodies are not implemented and whose docstrings state the behavior, holding every contract its Produces line names. A change to a contract rewrites its DEC in the implementation plan, and every task that cites it.
 3. **Write its tests.** The [contract](../../stations/contract.md) station writes the tests for the spec tests this deployment owes, briefed with the agreed skeleton and the deployment's mode. Show them to the user and refine until they approve.
-4. **Commit it** as phase 1 per the contract station, a contract commit unless the deployment is `manual`, then `kitchen.zsh order set <KEY> stage=build "step=phase 1 Skeleton"`.
+4. **Commit it** as phase 1 per the contract station, a contract commit, then `kitchen.zsh order set <KEY> stage=build "step=phase 1 Skeleton"`.
 5. **Hand on by mode.**
    - `auto`: `kitchen.zsh order set <KEY> status=ready pid=0`. Say the scheduler builds the rest and the PR comes back for their review, and end.
    - `guided`: hand the [goal line](../../cook.md#the-goal-line), and carry on with [The phases](#the-phases).
-   - `co-write`: carry on with [The phases](#the-phases) one task at a time, each written the [co-write way](../../cook.md#a-co-write-order) from its step 2 by one worker for the whole deployment, the gate's fixes included, and hand the goal line once the last phase is committed.
-   - `manual`: go the [manual way](../../cook.md#a-manual-order) from its step 2, with the skeleton tests' run command as its test command, and work per [Manual phases](#manual-phases).
+   - `co-write`: carry on with [The phases](#the-phases) one task at a time, each written the [co-write way](../../cook.md#a-co-write-order) from its step 2 by one worker for the whole deployment, the gate's fixes included. Once [The phases](#the-phases) step 4 commits a phase, record that commit as `agreed`, since the fold replaced the pieces' commits. Hand the goal line once the last phase is committed.
 
 ## The phases
 
@@ -27,18 +26,14 @@ For each phase from 2, in order:
 
 **A better route** that a worker or the gate turns up rewrites the plan at once: the DECs and later tasks it changes, here and in later deployments (`kitchen.zsh order set <LATER> done_when=@<file> station=@<file>`, and its ticket through the `ticket-provider` skill), and the spec when behavior changes. Log it with `kitchen.zsh decide`. With the user here, a design question it raises is discussed then; headless, one that overturns what the user decided goes per [Autonomy](../../../../SKILL.md#autonomy).
 
-## Manual phases
-
-The user writes the bodies in VS Code, phase by phase, and may change the skeleton's tests and calls as they see fit, per the [contract](../../stations/contract.md#a-manual-order) station. When they say "check", read the diff since the last check against the phase's tasks, the DECs they cite, and the skeleton's pattern, and answer one of three: as planned; different and better, and why; or different and worse, why, and what the plan had. A better route rewrites the plan at once, as above, and a design question it raises is discussed then. At the end of each phase, run step 3's gate and report its findings to the user, who fixes them; commit the phase on their word, as step 4 does. When they say "done" after the last phase, go on at [Ready for review](#ready-for-review).
-
 ## Ready for review
 
-1. **Check the whole.** Every coverage row this deployment's tasks owe is delivered by its code and a passing test, per the [done-when](../../../taste/done-when.md) command. A gap in its own work is fixed here, by the user in manual; a gap the size of a part becomes a follow-up ticket per the [left for you](../../stations/left-for-you.md) station, cited in the PR. The last deployment, the one no other deployment of the epic waits on, also checks every FR and NFR in the spec, and shows by a run that the problem the plan opened with no longer happens.
+1. **Check the whole.** Every coverage row this deployment's tasks owe is delivered by its code and a passing test, per the [done-when](../../../taste/done-when.md) command. A gap in its own work is fixed here; a gap the size of a part becomes a follow-up ticket per the [left for you](../../stations/left-for-you.md) station, cited in the PR. The last deployment, the one no other deployment of the epic waits on, also checks every FR and NFR in the spec, and shows by a run that the problem the plan opened with no longer happens.
 2. **Open the PR** per [open a PR](../open-a-pr.md), which keeps its commit per phase, leaves the vault to wrap-up, and gets the verdict through the merge recipe. Its What and why says what users can now do; its Proof gives the deployment's proof as what to try. The PR always waits for the user, who reviews it staged per [the user's review](../merge.md#the-users-review).
 
 ## After the merge
 
-Whichever session confirms this deployment merged (the user's review session once the merge recipe lands it, or the one where the user says they merged a manual one) runs `kitchen.zsh order close <KEY>`, then carries on:
+Whichever session confirms this deployment merged (the user's review session once the merge recipe lands it) runs `kitchen.zsh order close <KEY>`, then carries on:
 
 - **The order is its own deployment** (its `catering` is its own key): skip the close. Run `kitchen.zsh order set <KEY> recipe=catering stage=building pr=`, and follow [wrap-up](wrap-up.md) in this worktree.
 

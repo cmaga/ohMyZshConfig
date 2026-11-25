@@ -2,7 +2,7 @@
 
 Design an auditable playbook when no narrower recipe fits: a large migration, an ambitious multi-part change, or work a human reviews after stepping away. It scales rigor to the task, runs a hypothesis loop, and logs decisions.
 
-When the task matches no recipe, design one. The deliverable before any code is the workflow itself: a sequence of phases that scales rigor to the task, runs the scientific method, and leaves a decision trail a human can audit after stepping away.
+When the task matches no recipe, design one. The deliverable before any code is the workflow itself: a sequence of phases that scales rigor to the task, runs the scientific method, and leaves a decision trail a human can audit after stepping away. On an order, intake runs Phases A and B and writes the phase list as the order's `steps` ([serve](../../serve/serve.md) step 5); a cook session on a `bespoke` order runs those steps under Phases C to E instead of designing new ones.
 
 ## Start
 

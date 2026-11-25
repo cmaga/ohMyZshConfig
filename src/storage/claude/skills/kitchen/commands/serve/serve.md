@@ -11,7 +11,7 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 
 ## Process Steps
 
-1.  **Pre-requisites**: If an intake stops before finishing the order is where the earlier intake left what it had settled. Run `kitchen.zsh order get <KEY>` to load it. On a fresh ticket the order is empty, so go on to step 2. When the order has a `last_session`, read that session's conversation yourself: `kitchen.zsh order transcript <KEY> --conversation` (prints only what the user and the session said). From it, learn:
+1.  **Pre-requisites**: An earlier intake that stopped before finishing left what it had settled in the order. Run `kitchen.zsh order get <KEY>` to load it, after `kitchen.zsh order new <KEY>` when there is no order ([cook](../cook/cook.md#starting)). On a fresh ticket the order is empty, so go on to step 2. When the order has a `last_session`, read that session's conversation yourself: `kitchen.zsh order transcript <KEY> --conversation` (prints only what the user and the session said). From it, learn:
     - where each part of the `answer` came from: what the user was shown, what they decided, and why
     - why the session stopped, and whether this skill's text caused it. If the skill's text caused the stop, handle it per [SKILL.md](../../SKILL.md#defects-and-lessons).
 
@@ -19,7 +19,7 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 
 2.  **Gather Context** Read the ticket with the `ticket-provider` skill.
 
-- Grab all possible information associated with the ticket: summary, description, every comment, links, status, assignee, and attachments. Capture the reporter's words, the expected and observed behavior, version and environment, frequency and trigger, error text, links to existing PRs or commits, and any statement that someone is already on it. Read screenshots and logs; when one cannot be read, say so rather than guess what it shows. If you can't access external links stop an ask the user, to paste it for you.
+- Grab all possible information associated with the ticket: summary, description, every comment, links, status, assignee, and attachments. Capture the reporter's words, the expected and observed behavior, version and environment, frequency and trigger, error text, links to existing PRs or commits, and any statement that someone is already on it. Read screenshots and logs; when one cannot be read, say so rather than guess what it shows. If you can't access external links stop and ask the user to paste it for you.
 - Verify the ticket is not blocked by another ticket, or marked as such. If it is, stop and report this to the user.
 - Verify no one else has started the ticket using the `git-provider` skill, and forgot to update the ticket.
 
@@ -38,22 +38,22 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 
 6.  [DISCUSSION] **Recipe, mode, and review.** Send the recipe, the mode, and whether the PR waits for the user's review, each with its reason, and, for `bespoke`, the steps. The Intake defaults section of the project rules (`.claude/kitchen/house.md`) goes first and wins.
     - `mode`: recommend it per [mode](mode.md).
-    - `review=true` when any done-when line is something only the user can judge: look and feel, wording users read, how a flow feels. A manual order always waits for the user whatever the flag says. A PR is finished code with no question on it, so a call only the user can make is asked now, never left for the PR.
+    - `review=true` when any done-when line is something only the user can judge: look and feel, wording users read, how a flow feels. A PR is finished code with no question on it, so a call only the user can make is asked now, never left for the PR.
     - `catering` takes no mode or review flag: send the recipe and why. On the user's go, write the order with `kitchen.zsh order set <KEY> status=ready recipe=catering summary=@<file> intent=@<file>` and carry on in this session from [cook](../cook/cook.md#before-starting).
     - The user steers. Move on once they agree.
 
 7.  **Write the order** in one command. First write each text field to its own file with the Write tool, the list fields (`done_when`, `station`, `steps`) as JSON arrays. `intent` is the agreed scope. `station` lists the files and directories you expect the order to touch; the scheduler never runs two orders whose stations overlap.
 
         kitchen.zsh order set <KEY> status=ready recipe=<recipe> \
-          mode=<manual|co-write|guided|auto> review=<true|false> review_why=@<file> \
+          mode=<co-write|guided|auto> review=<true|false> review_why=@<file> \
           answer=@<file> summary=@<file> intent=@<file> done_when=@<file> \
           station=@<file> steps=@<file>
 
-    `steps` only for `bespoke`; `review_why` only with `review=true`. `answer` holds what the user agreed to: the scope, the recipe, the mode, and the review, which binds the working session. The summary carries what intake found in a few lines, hypotheses labeled as such. Then tell them where the order waits: an `auto` order goes to the scheduler, which starts it on a pass when its files are free. A `manual` or `guided` order waits for `/kitchen next <mode>`, or for `take <KEY>` again, and nothing starts it until they do.
+    `steps` only for `bespoke`; `review_why` only with `review=true`. `answer` holds what the user agreed to: the scope, the recipe, the mode, and the review, which binds the working session. The summary carries what intake found in a few lines, hypotheses labeled as such. Then tell them where the order waits: an `auto` order goes to the scheduler, which starts it on a pass when its files are free. A `co-write` or `guided` order waits for `/kitchen next <mode>`, or for `take <KEY>` again, and nothing starts it until they do.
 
 ## Talking to the user
 
-Each [DISCUSSION] step is one message, and it moves on only on the user's word.
+Each [DISCUSSION] step is one message, and so is a stop in step 2 or a drop you recommend in step 3. All follow these rules, and intake moves on only on the user's word.
 
 - Write a few plain sentences: no headings, bold, lists, or tables, and no file, table, or function names or numbers unless the step needs them.
 - Say nothing about intake itself, the checks that passed, or the calls you will make yourself.

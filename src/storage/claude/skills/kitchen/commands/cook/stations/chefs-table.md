@@ -2,7 +2,7 @@
 
 Once an order's design exists, put the calls that are the user's to them before any test or code is written against it. A call made alone reaches the user at review, after the code is built on it, and overturning it there costs a rebuild.
 
-Every recipe that ships code runs this station after its design step. A `manual` order skips it, since the user makes each call as they write. A `catering` order and its deployments make their calls in the plan, and use only [A piece with no precedent](#a-piece-with-no-precedent), for a deployment's skeleton.
+Every recipe that ships code runs this station after its design step. A `catering` order and its deployments make their calls in the plan, and use only [A piece with no precedent](#a-piece-with-no-precedent), for a deployment's skeleton.
 
 ## Which calls are the user's
 
