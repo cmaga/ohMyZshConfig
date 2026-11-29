@@ -27,6 +27,24 @@ case "$OSTYPE" in
     # Windows specific aliases
     alias getip="ipconfig | grep IPv4 | grep -o '[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}' | head -1"
     ckill() { [ -z "$1" ] && echo "Usage: ckill <port>" || { netstat -ano | findstr :$1 | awk '{print $5}' | head -1 | xargs -I {} taskkill //PID {} //F 2>/dev/null || echo "No process on port $1"; }; }
+    # Elevated zsh in this terminal through Windows sudo (Settings, System, Advanced: Enable sudo, Inline).
+    # With arguments it runs them in that shell, so aliases and functions work too: admin ccheck
+    # sudo hands the elevated shell a fresh Windows environment and may not keep arguments that
+    # contain spaces, so only single words cross it; admin-shell.sh rebuilds the PATH from MSYSTEM.
+    admin() { sudo /usr/bin/env MSYSTEM="$MSYSTEM" ADMIN_SHELL=1 /usr/bin/bash '__SCRIPTS_DIR__/admin-shell.sh' "$@"; }
+    # Check the system drive's file system, repair the component store, then check system files against it.
+    # All three need elevation, so a normal shell reruns it once through admin (S-1-16-12288 is the High integrity level).
+    ccheck() {
+      if [[ $("$SYSTEMROOT/System32/whoami.exe" //groups) != *S-1-16-12288* ]]; then
+        [[ -n $ADMIN_SHELL ]] && { echo "ccheck: still not elevated after sudo"; return 1; }
+        admin ccheck
+        return
+      fi
+      # Repair-Volume -Scan is chkdsk /scan through the Storage service; Riot Vanguard blocks chkdsk.exe by name.
+      powershell.exe -NoProfile -Command "Repair-Volume -DriveLetter ${SYSTEMDRIVE%:} -Scan"
+      DISM.exe //Online //Cleanup-Image //RestoreHealth
+      sfc.exe //scannow
+    }
 
     ;;
   *)
