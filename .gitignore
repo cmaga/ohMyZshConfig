@@ -33,4 +33,3 @@ __pycache__/
 
 # Eval run results, written by `claude plugin eval` next to a skill's cases
 src/storage/claude/skills/*/evals/results/
-src/storage/claude/skills/*/dependencies/evals/results/

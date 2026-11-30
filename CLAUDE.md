@@ -82,7 +82,7 @@ Everything under `src/storage/claude/` is organized as a kitchen (design: `docs/
 | Brigade | Agents | line cook `worker-agent`, `deepseek-flash-agent`; tasters `taster-agent`, `comment-sicko-agent` |
 | The house | Per project: house rules, verify skill, and the vault as the restaurant's binder | `capture-documentation`, `vault-scribe-agent`, `adr-auditor-agent`, `knowledge-vault-use` rule, `guard-vault-write` hook |
 
-Outside the kitchen: `skill-eval`, `standup` and the `timesheet` and `timesheet-fill` automations (multi-project Harvest time; what differs per machine, client project names included, lives in `~/.config/harvest/timesheet.toml`, never in this repo: see `harvest-lib.zsh`), the `dashboard-tunnel` and `caffeinate` automations, the `clear-symdocs-claude-md` hook, and the status line.
+Outside the kitchen: `standup` and the `timesheet` and `timesheet-fill` automations (multi-project Harvest time; what differs per machine, client project names included, lives in `~/.config/harvest/timesheet.toml`, never in this repo: see `harvest-lib.zsh`), the `dashboard-tunnel` and `caffeinate` automations, the `clear-symdocs-claude-md` hook, and the status line.
 
 ### Platform handling in `.zshrc`
 

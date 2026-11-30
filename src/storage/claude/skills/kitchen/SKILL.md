@@ -210,7 +210,7 @@ What an order can carry (intake picks one):
 - [`trace-forensics`](commands/cook/recipes/trace-forensics.md): a captured profile, trace, or dump diagnosed after the fact.
 - [`prototype`](commands/cook/recipes/prototype.md): a throwaway sketch that settles a design or behavior question by observing it.
 - [`change-a-skill`](commands/cook/recipes/change-a-skill.md): writing or editing a skill, agent, or rule.
-- [`eval`](commands/cook/recipes/eval.md): testing how a skill, structure, or prompt change affects agent behavior before promoting it.
+- [`eval`](commands/cook/recipes/eval.md): testing how a skill, structure, or prompt change you are unsure of affects agent behavior before promoting it.
 - [`enforce`](commands/cook/recipes/enforce.md): make the project enforce a kind of slip its reviewers keep catching ("Enforce <class>").
 - [`multi-phase-plan`](commands/cook/recipes/multi-phase-plan.md): work that spans phases or several PRs, planned before any is built.
 - [`catering`](commands/cook/recipes/catering.md): a new system, a new design, or a large refactor whose target design is unsettled: a plan, a functional spec, and an implementation plan written with the user, then shipped in deployments, each one PR built on a skeleton the user approves and reviewed by them staged.

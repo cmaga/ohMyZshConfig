@@ -1,6 +1,6 @@
 # Eval
 
-Testing how a skill, structure, or prompt change affects agent behavior before promoting it.
+Testing how a skill, structure, or prompt change you are unsure of affects agent behavior before promoting it. An obvious or subjective change skips it.
 
 **You own the experiment design. Plan, blind, run, synthesize.**
 
@@ -18,15 +18,11 @@ Testing how a skill, structure, or prompt change affects agent behavior before p
 **Steps:**
 
 1. **Frame.** State what variant is under test and what behavior counts as success. Write the rubric (3-6 concrete criteria) for the judge only. Hold it back from candidates.
-2. **Set up sanitized environments.** Per-candidate working dir with the variant in place, under the session's scratchpad directory or in its own worktree. Plant any context an organic task would have: a project skeleton, the skills the candidate would naturally read.
+2. **Set up sanitized environments.** Per-candidate working dir with the variant in place, under the session's scratchpad directory or in its own worktree. Plant any context an organic task would have: a project skeleton, the skills the candidate would naturally read. A skill variant goes in the dir's `.claude/skills/<name>/`, with every skill and agent the task uses beside it in `.claude/skills/` and `.claude/agents/`, and that candidate is a headless run from its dir: `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_EFFORT_LEVEL=<the effort the skill runs at> CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude -p --setting-sources project --model <the model it runs at> --allowedTools <the tools the task needs> "<prompt>" < /dev/null`, run in the background. `--setting-sources project` loads only the dir's skills and agents, so a deployed copy of the skill cannot shadow the variant; a lower effort than the skill runs at skips steps a real session follows; and the ceiling of 0 keeps print mode from stopping background agents 10 minutes after the run goes idle.
 3. **Author one organic prompt.** What a user would type. No leakage of what's being measured.
 4. **Spawn N parallel candidates** on different models per the [arena](../stations/arena.md) station's Phase B. Each works in its own sanitized dir. Same prompt to each. Each subagent takes its role from [SKILL.md](../../../SKILL.md#subagents).
 5. **Spawn one blinded judge** on the other family role per the arena station's Phase C. Judge sees outputs by sanitized label and the rubric, never a model name.
-6. **Verify the chain from transcripts, not self-report.** Read each candidate's transcript in this workspace's folder, `~/.claude/projects/<slug>/`, where the slug is the workspace path with each `/` and `.` changed to `-`: a headless run's `<session>.jsonl`, or a subagent's under `<session>/subagents/`. Do not glob across `~/.claude/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects. Look at which files each candidate actually opened. Grade chain-following from the files it really read plus the shape of the code, never from the candidate's own claims.
+6. **Verify the chain from transcripts, not self-report.** Read each candidate's transcript in the folder of the path it ran from, `~/.claude/projects/<slug>/`, where the slug is that path with each `/` and `.` changed to `-`: a headless run's `<session>.jsonl` under its own dir's slug, or a subagent's under this session's `<session>/subagents/`. Do not glob across `~/.claude/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects. Look at which files each candidate actually opened. Grade chain-following from the files it really read plus the shape of the code, never from the candidate's own claims.
 7. **Read every candidate output yourself** end to end. Compare to the judge's verdict. Disagreement means a model is biased or the rubric is ambiguous. Synthesize.
-
-## Saved cases
-
-A change to the kitchen skill is proven by running its saved cases in [dependencies/evals/](../../../dependencies/evals/) with the [skill-eval](../../../../skill-eval/SKILL.md) skill before the change is committed, never in pre-commit; a fix for something broken, per [SKILL.md](../../../SKILL.md#defects-and-lessons), skips them. These are real, billed runs, so the user starts them. A behavior a change adds or fixes gets a saved case of its own, written blind per the rules above, so a later change cannot quietly undo it.
 
 **Reply:** variant under test, rubric, per-candidate notes, judge's verdict, your synthesis, and a recommendation for whether to promote the variant.

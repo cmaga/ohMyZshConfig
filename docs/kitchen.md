@@ -160,7 +160,7 @@ How the kitchen's own process improves. Same shape as today's memory loop.
 - A defect in the kitchen itself (a recipe, a station, the scheduler) is fixed right away only when it is broken: a script errors, or a path, command, flag, or link names nothing. The fix is committed on `main` in ohMyZshConfig and deployed, and the cook carries on with its order. Anything else is a skill lesson for your memory review, where you agree the change in plain words and see the rendered text, unless you pick it in a `/kitchen reflect`, which edits it and leaves it uncommitted for you (2026-11-03: this replaced a PR per defect, since a markdown diff did not get a real review).
 - A project nuance that caused confusion, delay, or difficulty goes to auto memory. Your memory review decides what each becomes: a project change (hook, rule, skill), a global change, a kitchen change, or nothing. Memory is never committed into a project.
 - Catches about a project's code go in that project's order book, never memory: memory loads into every session on this machine and has a read limit.
-- A change to the kitchen is proven by its saved eval cases (`dependencies/evals/`, run with the `skill-eval` skill) before it is committed, never in pre-commit. A fix for something broken skips them.
+- A change to the kitchen whose effect you are unsure of is tested per its eval recipe before it is committed, never in pre-commit. An obvious change, and a fix for something broken, skip it.
 
 ---
 
@@ -437,7 +437,7 @@ Your design calls had no place. The three-mode redesign had you make them at int
 - In engine about 19 of the 23 orders tested had at least one such call, so nearly every order there will stop at the table. A kind is too wide if you keep the recommendation in more than nine of ten of its calls over 20 orders (`kitchen.zsh calls` gives the total); cut the kind that never changes.
 - Whether it works shows in failed verdicts and in calls overturned at review, before and after. The order book holds the first. The second needs each change you ask for at review logged as a chef catch.
 - The hold for an auto order is tested only in the script's harness. No project has auto unlocked.
-- The station was run as dry trials on Sonnet, each handed a design and graded on what it did. A trial is not a session under a full recipe, and the saved eval cases have not been run against it.
+- The station was run as dry trials on Sonnet, each handed a design and graded on what it did. A trial is not a session under a full recipe.
 
 ---
 
@@ -537,7 +537,6 @@ The floor plan in the repo's `CLAUDE.md` places every skill, agent, rule, and ho
 | `commands/cook/stations/chefs-table.md` | The chef's table: the design calls that are yours, put to you before the code, and a piece with no precedent written with you part by part |
 | `commands/cook/stations/` | pstack's skills as stations: how, why, blast-radius, architect, contract (from pstack's tdd), arena, swarm, figure-it-out, interrogate, no-comments, benchmark-checklist, unslop, technical-writing, show-me-your-work, ketchup, correct, create- and maintain-verification-skill; and `left-for-you.md` |
 | `dependencies/principles/` | pstack's 24 principles plus look-it-up, read when applied |
-| `dependencies/evals/` | Saved eval cases in `claude plugin eval` layout |
 | `commands/cook/templates/`, `commands/cook/scripts/` | The catering plan, spec, and implementation plan templates, the exit report; `check-plan.mjs`, which also checks an implementation plan |
 | `dependencies/scripts/kitchen.zsh` | Order book, status, expo, prune; shared by every command |
 | `automation.toml`, `dependencies/scripts/run.zsh` | The expo as a launchd KeepAlive agent. **Off** (`enabled = false`) |
