@@ -12,7 +12,7 @@
 # Usage: a BODY is literal text, or @/path/to/file to read it from a file.
 #   ticket provider                     print the provider name
 #   ticket whoami                       the user's display name, as `holder` prints an assignee (config `me`)
-#   ticket get KEY                      the whole ticket: fields, description, every comment
+#   ticket get KEY                      the whole ticket: fields, description, every comment; on taskei also custom fields, attachments, parents, subtasks
 #   ticket holder KEY                   me, none, or the assignee's name
 #   ticket ready [N]                    keys of the ready queue in the tracker's order, one per line (default 20)
 #   ticket search TEXT [N]              open tickets matching TEXT: key<TAB>status<TAB>title (default 20)
@@ -101,6 +101,15 @@ jira_() {
 
 # ---- taskei: bdei, run from the directory holding .beads/ so it finds this project's room
 
+sim() { # PATH [CURL ARGS...]: GET from SIM, the issues.amazon.com backend Taskei shares, with the Midway cookie
+  local p=$1; shift
+  curl -sf -L --max-time 60 --cookie ~/.midway/cookie -H 'Accept: application/json' "$@" \
+    https://maxis-service-prod-iad.amazon.com/issues$p || die "SIM read failed; if the Midway session expired, run mwinit"
+}
+
+# a SIM document's key: the alias in this room's prefix ($p), else its newest alias (SIM lists aliases unordered)
+sim_key='[.aliases[]?.id | select(startswith($p))][0] // (.aliases // [] | max_by(.precedence) | .id) // .id'
+
 board_ready() { # N: the board in ready.board, through SIM search, which filters on room labels where bdei cannot
   local url=$(conf .ready.board) room filter q term prefix=$(conf .taskei.prefix) out
   room=${${url#*/rooms/}%%/*}
@@ -109,12 +118,26 @@ board_ready() { # N: the board in ready.board, through SIM search, which filters
   filter=$(python3 -I -c 'import sys,urllib.parse as u; print(u.parse_qs(u.urlsplit(sys.argv[1]).query).get("f",[""])[0])' $url)
   q="containingFolder:($room)"
   for term in ${(s: AND :)filter}; do [[ $term == *:* ]] && q+=" ${term%%:*}:(${term#*:})"; done
-  out=$(curl -sf -L --max-time 60 --cookie ~/.midway/cookie -H 'Accept: application/json' -G \
-    --data-urlencode "q=$q" --data-urlencode "sort=lastUpdatedDate desc" --data-urlencode maxResults=100 \
-    https://maxis-service-prod-iad.amazon.com/issues) || die "SIM search failed; if the Midway session expired, run mwinit"
+  out=$(sim "" -G --data-urlencode "q=$q" --data-urlencode "sort=lastUpdatedDate desc" --data-urlencode maxResults=100) || exit 1
   jq -r --arg p "$prefix-" --argjson un $([[ $(conf .ready.unassigned) == true ]] && print true || print false) --argjson n ${1:-20} \
-    '[.documents[] | select(($un | not) or ((.assigneeIdentity // "") == ""))
-      | ([.aliases[]?.id | select(startswith($p))][0] // .aliases[0].id // .id)] | .[:$n][]' <<< $out
+    "[.documents[] | select((\$un | not) or ((.assigneeIdentity // \"\") == \"\")) | ($sim_key)] | .[:\$n][]" <<< $out
+}
+
+related() { # KEY: what bdei show leaves out, as one JSON object: custom fields, attachments, parent tickets, subtasks
+  local doc d id side p=$(conf .taskei.prefix)-
+  local -a rows
+  doc=$(sim /$1) || exit 1
+  for side in parentTasks subtasks; do
+    for id in ${(f)"$(jq -r ".${side}[]?.id" <<< $doc)"}; do
+      d=$(sim /$id) || exit 1
+      rows+=("$(jq -c --arg p $p --arg side $side "{side: \$side, id: ($sim_key), title, status}" <<< $d)")
+    done
+  done
+  jq --argjson rel "[${(j:,:)rows}]" '{
+    custom_fields: ([.customFields // {} | .[][]? | {(.id): .value}] | add // {}),
+    attachments: [.attachments[]? | {fileName, contentType, id}],
+    parents: [$rel[] | select(.side == "parentTasks") | del(.side)],
+    subtasks: [$rel[] | select(.side == "subtasks") | del(.side)]}' <<< $doc
 }
 
 taskei_() {
@@ -126,7 +149,7 @@ taskei_() {
   cd $dir
   case $1 in
     whoami) conf .me ;;
-    get) bdei show $2 --json && bdei comments $2 --json ;;
+    get) bdei show $2 --json && bdei comments $2 --json && related $2 ;;
     holder)
       a=$(bdei show $2 --json) || die "cannot read $2"
       holder "$(jq -r '.[0].assignee // empty' <<< $a)" ;;

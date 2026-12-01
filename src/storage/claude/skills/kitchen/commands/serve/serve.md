@@ -19,7 +19,8 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 
 2.  **Gather Context** Read the ticket with the `ticket-provider` skill. A part (an order `kitchen.zsh order part` opened) shares its ticket with the other parts: its scope is the plan section in its `intent`, steps 2 and 3 read the ticket only for context, and step 4 agrees that section.
 
-- Grab all possible information associated with the ticket: summary, description, every comment, links, status, assignee, and attachments. Capture the reporter's words, the expected and observed behavior, version and environment, frequency and trigger, error text, links to existing PRs or commits, and any statement that someone is already on it. Read screenshots and logs; when one cannot be read, say so rather than guess what it shows. If you can't access external links stop and ask the user to paste it for you.
+- Grab all possible information associated with the ticket: summary, description, custom fields, every comment, links, status, assignee, attachments, parent tickets, and subtasks. Read each link in full, not its summary. Capture the reporter's words, the expected and observed behavior, version and environment, frequency and trigger, error text, links to existing PRs or commits, and any statement that someone is already on it. Read screenshots and logs; when one cannot be read, say so rather than guess what it shows. If you can't access external links stop and ask the user to paste it for you.
+- Read each parent ticket up to the epic the same way, links included: the design and decisions behind a subtask live there.
 - Verify the ticket is not blocked by another ticket, or marked as such. If it is, stop and report this to the user.
 - Verify no one else has started the ticket using the `git-provider` skill, and forgot to update the ticket.
 

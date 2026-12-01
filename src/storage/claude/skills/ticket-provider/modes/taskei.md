@@ -31,8 +31,10 @@ Amazon's tracker (also reached as SIM, `i.amazon.com`, `issues.amazon.com`). `ti
 - **Always cap a list.** `ready` and `list` page through the whole room unless given `--max-items` (their `--limit` is only a page size); `search` stops at `--limit`, 50 by default. `ticket.zsh` passes the caps; pass them on any `raw` list too.
 - **Claiming is best-effort.** Taskei has no compare-and-swap; `bdei update --claim` refuses a ticket another actor holds, and `--if-assignee` / `--if-status` guard other writes.
 - **Search hits other rooms' keys.** A result whose key has a second prefix (`CARD-CARDCTRL-710`) belongs to a linked room; read it before treating it as a duplicate.
-- **No attachments.** Link to where the file lives instead.
-- `ticket.zsh raw --help` lists every command; `raw history KEY`, `raw dep add`, and `raw children EPIC` cover what the interface does not.
+- **`get` reads past bdei.** `bdei show` has no custom fields, attachments, parents, or subtasks, so `ticket.zsh get` prints them as a third JSON object, read from SIM with the Midway cookie.
+- **`children` misses Taskei subtasks.** It lists only bdei's own parent-child links and prints `[]` for an epic made in Taskei; read subtasks from `get`.
+- **No attaching.** `attach` exits 3; link to where the file lives instead.
+- `ticket.zsh raw --help` lists every command; `raw history KEY` and `raw dep add` cover what the interface does not.
 
 ## MCP fallback
 
