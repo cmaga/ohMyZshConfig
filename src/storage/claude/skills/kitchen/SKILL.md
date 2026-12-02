@@ -109,7 +109,7 @@ Read the principle's file in full before you apply it. Each entry says when it a
 - [Prove it works](dependencies/principles/prove-it-works.md). Before declaring done. Verify against the real artifact, not a proxy or "it compiles".
 - [Fix root causes](dependencies/principles/fix-root-causes.md). Debugging. Trace each symptom to the first place the system went wrong and fix it there. A guard is a fix only when the state it handles is legitimate.
 - [Sequence verifiable units](dependencies/principles/sequence-verifiable-units.md). Multi-step work and how you stack commits and PRs. Small units that each end in a check, each verified before the next.
-- [Test behavior, not implementation](dependencies/principles/test-behavior-not-implementation.md). Writing, changing, or keeping a test. Assert what the code's users can observe.
+- [Test behavior, not implementation](dependencies/principles/test-behavior-not-implementation.md). Writing, changing, keeping, or judging a test, or touching a test file. Assert what the code's users can observe.
 - [Explain the number](dependencies/principles/explain-the-number.md). Before you measure, and before you trust, report, or act on a number you measured. Find what limits it, and rule out that it measured something else.
 
 **Delegation**
