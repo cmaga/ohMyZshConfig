@@ -198,7 +198,7 @@ row_problem() { # REGEX-CELL EFFORT REVIEW CELLS: why kitchen cannot read a Crit
 
 review_paths() { # RULES: the readable path rows' regexes whose Waits for me says yes, joined into one alternation
   local re effort review n
-  house_rows $1 | while IFS=$'\x1f' read -r re effort review n; do
+  house_rows "$1" | while IFS=$'\x1f' read -r re effort review n; do
     [[ -z $(row_problem "$re" "$effort" "$review" "$n") && $review == yes ]] && print -r -- ${${re#\`}%\`}
   done | paste -sd'|' -
 }
@@ -206,7 +206,7 @@ review_paths() { # RULES: the readable path rows' regexes whose Waits for me say
 house_problems() { # RULES: what keeps project rules from counting as set up, one per line; nothing when they do
   local s re effort review n
   for s in $REVIEW_SECTIONS; do print -r -- $1 | grep -qxF -- $s || print -- "lack $s"; done
-  house_rows $1 | while IFS=$'\x1f' read -r re effort review n; do row_problem "$re" "$effort" "$review" "$n"; done
+  house_rows "$1" | while IFS=$'\x1f' read -r re effort review n; do row_problem "$re" "$effort" "$review" "$n"; done
 }
 
 house_missing() { # PROJECT: what keeps its project rules from counting as set up, one per line; nothing when they do
@@ -757,10 +757,10 @@ rebase_needed() { # BASE: prints rebase when the base moved under a file this br
 
 risk() { # BASE STATION: why this checkout's change needs the user's eyes, one reason per line; STATION is the order's files, one per line, each matched against REPO_LABEL followed by the repo-relative path
   local files=$(git diff --name-only origin/$1...HEAD) extra rules=$(house_rules $(project_root) $1)
-  extra=$(review_paths $rules)
+  extra=$(review_paths "$rules")
   {
     # a row kitchen cannot read may be the one that should hold this change, so it holds every change until fixed
-    [[ -n $(house_problems $rules | grep -v '^lack ') ]] && print -- "project rule: a Critical paths row kitchen cannot read; kitchen.zsh house names it"
+    [[ -n $(house_problems "$rules" | grep -v '^lack ') ]] && print -- "project rule: a Critical paths row kitchen cannot read; kitchen.zsh house names it"
     # a path the order's station names was weighed at intake
     [[ -n $extra ]] && print -r -- $files | grep -E "$extra" \
       | ST=$2 LB=${REPO_LABEL:-} awk 'BEGIN { n = split(ENVIRON["ST"], s, "\n") } { for (i = 1; i <= n; i++) if (s[i] != "" && index(ENVIRON["LB"] $0, s[i]) == 1) next; print "project rule: " $0 }'
