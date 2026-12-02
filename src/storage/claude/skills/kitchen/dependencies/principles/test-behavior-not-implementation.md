@@ -8,7 +8,7 @@ Judge each test against two imagined edits and one question:
 
 - **Break the behavior.** Make the code return a wrong value, skip an effect, or do the effect twice. If the test still passes, it proves nothing. The usual causes are an assertion looser than the contract, an expected value computed by the code under test, a restated constant or prompt string that never runs the code that reads it, and an assertion on data that the test built itself.
 - **Change the internals.** Keep every observable result the same and restructure the code underneath. If the test now fails, it is pinned to the implementation. It will need a rewrite on every refactor and still catches no bug.
-- **Ask who would notice.** If the break would show to someone reading the diff or using the app, the test catches nothing they don't. A test that a page shows its agreed title restates one file; a test that no two pages share a title catches what no reader of one file sees.
+- **Ask who would notice.** If the break would show to someone reading the diff or using the app, the test catches nothing they don't. A break shows in the diff when the changed file alone shows it is wrong, even in output no user sees. A test that a page shows its agreed title restates one file; a test that no two pages share a title, or that a status string matches what a payment provider sends, catches what no reader of one file sees.
 
 Keep a test that catches the first edit, survives the second, and guards a break nobody would otherwise notice. Rewrite or delete the rest. To write a test that does both, drive the code through its users' interface with a concrete input. Derive the expected value from the requirement, not from a run of the code. Assert what the contract promises, no less and no more.
 
