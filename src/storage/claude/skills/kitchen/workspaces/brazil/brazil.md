@@ -47,7 +47,7 @@ Adds to [serve](../../commands/serve/serve.md) steps 2, 3, 5, 6, and 7.
 - **Step 3, reading code.** A package the reading needs that `<ws>/src` lacks is checked out with `brazil ws use -p <Pkg>` at `<ws>`. Read another branch with `git -C <ws>/src/<Pkg> show origin/<branch>:<path>`, never by switching the parent checkout.
 - **Step 5, the packages.** Name every package whose files the agreed scope touches, as far as step 3's reading shows, each by its Brazil package name. Cook step 10 adds one found later.
 - **Step 5, the version set and each base.** The package's release summary, `https://code.amazon.com/packages/<Pkg>/releases`, lists the version sets that consume each major version. Pick the one version set the ticket's product runs in. `brazil vs print --versionSet <set>` gives the package's version in it. That version's page, `https://code.amazon.com/packages/<Pkg>/releases/<version>`, read with `ReadInternalWebsites`, names the branch the build came from, and that branch is the package's base. Never default a base to `mainline`, since one order can mix bases.
-- **Step 5, the recipe.** Never pick `catering`. Its staged review needs `kitchen.zsh stage`, which refuses this line, so tell the user when only catering fits. Packages that need two version sets make the ticket a `multi-phase-plan`, with one part per version set on the same ticket, each `after` the one before. An order has one worktree and one CR.
+- **Step 5, the recipe.** `catering` runs here, with the changes in [Catering](#catering). Packages that need two version sets make the ticket a `multi-phase-plan`, with one part per version set on the same ticket, each `after` the one before. An order has one worktree and one CR.
 - **Step 6.** Send the version set and each base with the recipe, each with the release page lines that settle it. A base or version set the page does not settle is the user's call, asked here.
 - **Step 7.** Write the two fields with the rest of the order:
 
@@ -113,6 +113,14 @@ Adds to [merge](../../commands/cook/recipes/merge.md) and [follow a PR](../../co
 - **A comment, a red check, or a `FAIL`** is fixed as follow a PR says, in the package it names.
 - **The user's review** step 1 enters no worktree. Work under `<wt>` by absolute path.
 
+## Catering
+
+Adds to [implementation](../../commands/cook/recipes/catering/implementation.md) step 8, and to [the user's review](../../commands/cook/recipes/merge.md#the-users-review) of a deployment.
+
+- **Each deployment carries a version set.** Before filing it, read its packages' version sets and bases from their release pages as [Intake](#intake) step 5 does, and add `version_set` and `packages` to step 8.3's fields.
+- **A deployment whose packages need several version sets** is one order per version set, each one CR. File the first as step 8 says. File each other with `kitchen.zsh order part <DEPLOYMENT-KEY>`, the same `catering`, `docs`, `deployment`, `stage`, `review`, and `review_why`, and its own `version_set`, `packages`, `station`, and `summary`. The next deployment is `after` this one's last part.
+- **The user's review.** `kitchen.zsh stage` refuses this line, so the user's review step 2 skips it. Send the link to each CR of the deployment, and the user reviews it on its host.
+
 ## Cleanup
 
 `kitchen.zsh prune` and the scheduler's daily pass land a closed order's worktree one package at a time, by the rules that land a lone repository's worktree. They keep a package with uncommitted changes, one with a detached head, and a dropped order's package whose changes its base lacks. Then they delete the Brazil worktree, run the teardown of each package in `verify-<KEY>`, and delete it too. A teardown file lives in the package directory, `<wt>/src/<Pkg>/.claude-artifacts/teardown.sh`, never at the Brazil worktree's root, where nothing runs it. A `package-lock.json` the Gate rewrote and nobody restored keeps the worktree.
@@ -123,7 +131,7 @@ Adds to [merge](../../commands/cook/recipes/merge.md) and [follow a PR](../../co
 
 ## Not supported
 
-- `kitchen.zsh stage`, so `catering` and its staged review. It refuses this line.
+- `kitchen.zsh stage`, a catering deployment's staged review. The user reviews the deployment's CR on its host instead, as [Catering](#catering) says.
 - `EnterWorktree`, until it is shown to accept a package worktree and still leave the others writable.
 - A ticket whose packages need two version sets in one order. It becomes a multi-phase plan with a part per version set, as [Intake](#intake) step 5 says.
 - `/kitchen taste` on a branch outside an order, since `kitchen.zsh each` needs an order's packages and bases.
