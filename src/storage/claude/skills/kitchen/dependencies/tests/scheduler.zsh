@@ -1551,6 +1551,13 @@ status_lists_skeleton_deployments_first_and_hides_orders_waiting_on_their_after_
   has "$OUT" 'kitchen stage P' 'review row names stage'
 }
 
+status_names_no_stage_command_on_a_workspace_line() {
+  fakews; wsorder D status=pr-open review=true catering=E1 pr=$(prurl 1)
+  OUT=$(kw $WS status 2>&1)
+  has "$OUT" '  REVIEW    D' 'review row'
+  lacks "$OUT" 'kitchen stage' 'stage refuses a workspace line, so the row names no stage command'
+}
+
 stage_shows_the_prs_change_staged_in_a_review_worktree_and_rebuilds_it() {
   mkline; mkorder D mode=co-write status=pr-open pr=$(prurl 1) catering=E1 > /dev/null
   mkwt D; wtcommit D src/a.txt two; wtcommit D new/b.txt x

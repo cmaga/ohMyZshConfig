@@ -1,6 +1,6 @@
 # Deployment
 
-One deployment of a catering order: its removals and skeleton with the user, its phases in the order's mode, the check of the whole, and one PR that waits for the user. The order carries `catering` (the epic, or its own key when the plan has one deployment), `docs`, `deployment` (its number), and `stage`. It follows this file in place of its recipe's steps, after [cook](../../cook.md) steps 5 to 7 and 9 (its worktree, a pickup, an existing PR, the ticket). Before the first step, read its section of `<docs>/implementation-plan.md`, every DEC its tasks cite, and the spec's sections for the parts on its Touches line, and hold the code to them. On a pickup, the order's `step` names the last phase committed: carry on from the one after it, which starts at that phase's commit.
+One deployment of a catering order: its removals and skeleton with the user, its phases in the order's mode, the check of the whole, and one PR that waits for the user. The order carries `catering` (the epic, or its own key when the plan has one deployment), `docs`, `deployment` (its number), and `stage`. It follows this file in place of its recipe's steps, after [cook](../../cook.md) steps 5 to 7 and 9 (its worktree, a pickup, an existing PR, the ticket). Before the first step, read its section of `<docs>/implementation-plan.md`, every DEC its tasks cite, and the spec's sections for the parts on its Touches line, and hold the code to them. When the section has an Orders line ([implementation](implementation.md) step 4), this order builds only the tasks and shares of the entry whose Bases fields it carries. An entry with no share of the skeleton works its Remove phases per [The skeleton](#the-skeleton) step 1, then runs `kitchen.zsh order set <KEY> stage=build` in place of steps 2 to 5 and hands on per step 6. On a pickup, the order's `step` names the last phase committed: carry on from the one after it, which starts at that phase's commit.
 
 ## The skeleton
 
@@ -29,7 +29,7 @@ For each phase after the skeleton, in order, and each `Remove` phase before it:
 
 ## Ready for review
 
-1. **Check the whole.** Every coverage row this deployment's tasks owe is delivered by its code and a passing test, per the [done-when](../../../taste/done-when.md) command. A gap in its own work is fixed here; a gap the size of a part becomes a follow-up in the PR description, per the [left for you](../../stations/left-for-you.md) station. The last deployment, the one no other deployment of the epic waits on, also checks every FR and NFR in the spec, and shows by a run that the problem the plan opened with no longer happens.
+1. **Check the whole.** Every coverage row this deployment's tasks owe is delivered by its code and a passing test, per the [done-when](../../../taste/done-when.md) command. A gap in its own work is fixed here; a gap the size of a part becomes a follow-up in the PR description, per the [left for you](../../stations/left-for-you.md) station. The last order of the epic, the one no other order waits on, also checks every FR and NFR in the spec, and shows by a run that the problem the plan opened with no longer happens.
 2. **Open the PR** per [open a PR](../open-a-pr.md), which keeps its commit per phase, leaves the vault to wrap-up, and gets the verdict through the merge recipe. Its What and why says what users can now do; its Proof gives the deployment's proof as what to try. The PR always waits for the user, who reviews it staged per [the user's review](../merge.md#the-users-review).
 
 ## After the merge
@@ -37,5 +37,7 @@ For each phase after the skeleton, in order, and each `Remove` phase before it:
 Whichever session confirms this deployment merged (the user's review session once the merge recipe lands it) runs `kitchen.zsh order close <KEY>`, then carries on:
 
 - **The order is its own deployment** (its `catering` was its own key): the close returned it to its wrap-up and kept this worktree. Claim it again with `kitchen.zsh order claim <KEY>`, `EnterWorktree` with path `.claude/worktrees/<KEY>`, and follow [wrap-up](wrap-up.md).
-- **Deployments still wait**: say that the next one starts with `take <ITS KEY>`, and end.
+- **Orders of the epic still wait**: say that the next one starts with `take <ITS KEY>`, and end.
 - **This was the last**: the catering order's wrap-up starts now, in this session. `kitchen.zsh order get <the order's catering>` prints the catering order; claim it with `kitchen.zsh order claim <its key>`, `ExitWorktree`, then `EnterWorktree` with path `.claude/worktrees/<its key>`, and follow [wrap-up](wrap-up.md).
+
+On a workspace line ([SKILL.md](../../../../SKILL.md#projects-of-several-repos)), skip `ExitWorktree` and `EnterWorktree`, and work under the directory `kitchen.zsh workspace path` prints for the order you claimed.

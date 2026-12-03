@@ -488,12 +488,13 @@ status() { # this project: what waits on the user, what is ready to start, what 
     ($4 in due) { seen[$4] = seen[$4] "\n      " $1 "  " $2 "  " $5 }
     END { for (i = 1; i <= n; i++) { c = at[i]
       print "  PROMOTE   " c "  " (due[c] == "promote" ? cnt[c] " catches" : "back after " substr(due[c], 7)) ", nothing checks it yet" seen[c] } }' $dir/due.tsv $dir/catches.tsv
-  jq -r --arg s "$since" '
+  # stage refuses a workspace line, so its REVIEW row names no stage command
+  jq -r --arg s "$since" --arg ws "$(ws_type $dir)" '
     ( (map(select(.status == "86")) | map(.key)) as $gone | map(select(.status == "ready"))[]
       | ((.after // []) - ((.after // []) - $gone)) as $by | select($by | length > 0)
       | "  BLOCKED   \(.key)  waits on dropped \($by | join(", "))" ),
     ( map(select(.status == "pr-open" and .review)) | sort_by(.updated)[]
-      | "  REVIEW    \(.key)\(if .recipe == "catering" then "  [catering]" else "" end)  \(.pr)\(if .review_why then "  (\(.review_why))" else "" end)\(if .builder then "  kitchen review \(.key)" else "" end)\(if .catering then "  kitchen stage \(.key)" else "" end)" ),
+      | "  REVIEW    \(.key)\(if .recipe == "catering" then "  [catering]" else "" end)  \(.pr)\(if .review_why then "  (\(.review_why))" else "" end)\(if .builder then "  kitchen review \(.key)" else "" end)\(if .catering and $ws == "" then "  kitchen stage \(.key)" else "" end)" ),
     ( (map(select(.status == "done")) | map(.key)) as $done
       | map(select(.status == "ready" and (((.after // []) - $done) | length) == 0)) as $ready
       | ("calls", "skeleton", "co-write", "guided") as $m
