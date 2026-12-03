@@ -21,7 +21,7 @@
 #   kitchen overrides                        this project's orders that carry a mode_override, oldest first
 #   kitchen share                            how many of this project's orders made ready in the last 14 days are co-write
 #   kitchen calls                            how many calls the user made at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
-#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window
+#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, each repo of a workspace line in its own
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
@@ -820,15 +820,23 @@ filed() { # KEY TICKET WHY: a follow-up ticket filed for the order
     --arg t "$(now_iso)" --arg k "${2:?TICKET}" --arg w "$why"
 }
 
-handoff() { # KEY: open the co-write order's worktree in a new VS Code window
+handoff() { # KEY: open the co-write order's worktree in a new VS Code window; on a workspace line, each of its repos in a window of its own
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local slug; slug=$(slug_here) || exit 1
   [[ ${f:h:h:t} == $slug ]] || die "$1 is not an order of $slug"
   [[ $(jq -r '.mode // ""' $f) == co-write ]] || die "$1 is not a co-write order"
-  local wt=$(wt_dir ${f:h:h} $1)
+  local wt=$(wt_dir ${f:h:h} $1) dirs=() rows row label rdir base
   [[ -d $wt ]] || die "no worktree at $wt"
-  code -n $wt < /dev/null || die "could not open $wt with code"
-  print -- "opened $wt in a new VS Code window"
+  if [[ -z $(ws_type ${f:h:h}) ]]; then
+    dirs=($wt)
+  else
+    rows=$(ws_run ${f:h:h} repos $f $wt) || exit 1
+    for row in ${(f)rows}; do IFS=$'\x1f' read -r label rdir base <<< $row; dirs+=($rdir); done
+  fi
+  for rdir in $dirs; do
+    code -n $rdir < /dev/null || die "could not open $rdir with code"
+    print -- "opened $rdir in a new VS Code window"
+  done
 }
 
 stage() { # KEY: the catering deployment's PR as staged changes in its own review worktree, opened in VS Code

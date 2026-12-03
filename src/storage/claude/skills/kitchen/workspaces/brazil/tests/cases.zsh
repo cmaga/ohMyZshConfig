@@ -241,3 +241,11 @@ workspace_bases_lists_each_package_of_the_order_with_its_base() {
   bzws; bzorder K1
   eq "$(kw $WS workspace bases K1 2>&1)" $'PkgA\tmainline\nPkgB\ttesting' 'one package<TAB>base row each'
 }
+
+handoff_opens_each_package_of_the_worktree_in_a_window_of_its_own() {
+  bzws; bzorder K1 mode=co-write
+  kw $WS workspace enter K1 > /dev/null 2>&1
+  OUT=$(kw $WS handoff K1 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(sort $CODE_LOG 2>&1)" "-n $(bzpkg K1 PkgA)"$'\n'"-n $(bzpkg K1 PkgB)" 'code opens each package in a new window, never the worktree root'
+}
