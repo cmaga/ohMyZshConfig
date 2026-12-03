@@ -46,7 +46,7 @@
 #   kitchen promoted CLASS TICKET|-          record what answers a due promotion; - leaves it until its next catch
 #   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, or no
 #   kitchen line add PATH [--workspace TYPE] | list | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
-#   kitchen workspace [VERB KEY [ARG...]]    the path of the line's workspace type doc, or its VERB run for the order KEY
+#   kitchen workspace [VERB KEY [ARG...]]    the path of the line's workspace type doc, or its VERB run for the order KEY; path KEY [NAME] is where worktree NAME, the order's own by default, lives
 #   kitchen each KEY [--changed] -- CMD...   run CMD from the top of each repo the order works in, $BASE in it that repo's base; --changed skips a repo with no commit past its base
 #   kitchen house [PATH]                     whether the project is set up: its project rules hold the review and docs sections
 #   kitchen rules [PATH]                     print the project rules: the base branch's copy when it holds one, else the main checkout's file
@@ -613,6 +613,7 @@ workspace_cmd() { # [VERB KEY [ARG...]]: the path of the line's workspace type d
   local t=$(ws_type $dir)
   [[ -n $t ]] || { (( $# )) && die "${dir:t} names no workspace type"; return 0; }
   (( $# )) || { ws_file $t md; return; }
+  [[ $1 == path ]] && { ws_run $dir path ${3:-${f:t:r}}; return; }
   [[ $1 == enter ]] || { ws_run $dir $1 $f "${@:3}"; return; }
   local wt; wt=$(ws_run $dir enter $f "${@:3}") || exit 1
   print -r -- $wt

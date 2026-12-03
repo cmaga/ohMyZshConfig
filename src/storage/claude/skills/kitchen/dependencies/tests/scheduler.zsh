@@ -1682,6 +1682,8 @@ workspace_prints_the_type_doc_and_hands_any_verb_to_the_type_with_the_order() {
   fakews; wsorder A
   eq "$(kw $WS workspace 2>&1)" $SB/types/fake/fake.md 'the type doc'
   eq "$(kw $WS workspace echo A x 'y z' 2>&1)" "[$WS][$BOOKDIR/orders/A.json][x][y z]" 'the verb, the project, the order file, then the rest, each its own argument'
+  eq "$(kw $WS workspace path A 2>&1)" $WS/worktrees/A 'path names the order'"'"'s own worktree by its key'
+  eq "$(kw $WS workspace path A verify-A 2>&1)" $WS/worktrees/verify-A 'or the worktree named'
 }
 
 order_base_refuses_on_a_typed_line() {

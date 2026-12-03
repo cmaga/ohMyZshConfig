@@ -30,11 +30,11 @@ bzws() {
   kw $WS line set ws guided_after=0 auto_after=0 > /dev/null 2>&1
 }
 bzorder() { # KEY [field=value...]: an auto order on one version set, PkgA on mainline and PkgB on testing
-  kw $WS order new $1 status=ready recipe=feature mode=auto version_set=ARCardinalUWC/development \
+  kw $WS order new $1 status=ready recipe=feature mode=auto version_set=Team/development \
     'packages={"PkgA":"mainline","PkgB":"testing"}' 'station=["PkgA/src/","PkgB/"]' "${@:2}" > /dev/null 2>&1
 }
 bzcreate() { # NAME: worktree NAME as brazil makes it, each package's branch at the parent's HEAD tracking the parent's upstream
-  brazil worktree create --workspace $WS --name $1 --versionSet ARCardinalUWC/development -p PkgA -p PkgB > /dev/null
+  brazil worktree create --workspace $WS --name $1 --versionSet Team/development -p PkgA -p PkgB > /dev/null
 }
 bzwt() { # NAME: worktree NAME made by brazil, then PkgB moved onto testing and tracking it, as an aligned worktree is
   bzcreate $1
@@ -73,7 +73,7 @@ a_workspace_fresh_from_brazil_ws_create_registers_before_any_package_is_checked_
 enter_creates_the_worktree_on_the_orders_version_set_with_each_package_on_its_own_base() {
   bzws; bzorder K1
   eq "$(kw $WS workspace enter K1 2>/dev/null)" $WS/worktrees/K1 'prints the worktree'
-  has "$(cat $WS/worktrees/K1/packageInfo 2>&1)" 'versionSet = "ARCardinalUWC/development"' 'pinned to the order'"'"'s version set'
+  has "$(cat $WS/worktrees/K1/packageInfo 2>&1)" 'versionSet = "Team/development"' 'pinned to the order'"'"'s version set'
   eq "$(git -C $(bzpkg K1 PkgA) rev-parse HEAD 2>&1)" "$(bztip PkgA mainline)" 'PkgA starts at mainline'
   eq "$(git -C $(bzpkg K1 PkgB) rev-parse HEAD 2>&1)" "$(bztip PkgB testing)" 'PkgB starts at testing, though brazil made its branch at the parent'"'"'s HEAD'
   eq "$(git -C $WS/src/PkgB rev-parse --abbrev-ref HEAD 2>&1) $(git -C $WS/src/PkgB rev-parse HEAD 2>&1)" "mainline $(bztip PkgB mainline)" 'the parent checkout is untouched'
@@ -114,10 +114,10 @@ enter_again_after_a_base_fix_moves_a_package_the_order_never_changed_onto_its_ne
 
 enter_refuses_a_version_set_the_worktree_is_not_pinned_to_and_a_base_origin_lacks() {
   bzws; bzorder K1; bzwt K1
-  kw $WS order set K1 version_set=ARSparrowTconUWC/development > /dev/null 2>&1
+  kw $WS order set K1 version_set=Other/development > /dev/null 2>&1
   OUT=$(kw $WS workspace enter K1 2>&1); RC=$?
   eq $RC 1 'a pinned worktree is not pinned again'
-  has "$OUT" ARCardinalUWC/development 'and says what it is pinned to'
+  has "$OUT" Team/development 'and says what it is pinned to'
   bzorder K2 'packages={"PkgA":"nosuchbranch"}'
   OUT=$(kw $WS workspace enter K2 2>&1); RC=$?
   eq $RC 1 'a base origin lacks'
@@ -158,7 +158,7 @@ the_gate_refuses_a_package_in_the_worktree_that_the_orders_packages_lack() {
 
 each_check_and_the_gate_refuse_a_worktree_that_lacks_a_package_the_order_lists() {
   bzws; bzorder K1
-  brazil worktree create --workspace $WS --name K1 --versionSet ARCardinalUWC/development -p PkgA > /dev/null
+  brazil worktree create --workspace $WS --name K1 --versionSet Team/development -p PkgA > /dev/null
   OUT=$(kw $WS each K1 -- true 2>&1); RC=$?
   isyes '(( RC ))' 'each exits non-zero'
   has "$OUT" PkgB 'each names the missing package'

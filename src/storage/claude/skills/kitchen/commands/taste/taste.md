@@ -10,7 +10,12 @@ Nothing reaches a PR until it works and reads well. The Gate runs first because 
 - **The order key**, when cook runs this; otherwise `-`. Run on its own, commit each fix on the branch and leave pushing to the user.
 - **The done-when**: the order's, when there is one. Otherwise derive it from the PR description and commit messages: each claim of what now works becomes a check.
 - **The project rules**: what `kitchen.zsh rules` prints, which reads the base branch's copy before the working file, so a worktree without `.claude/` still has them. When it is missing, run the general reviewer alone, Reach `touched lines`, and the project's own lint, type, and test commands, and say so. With the user here, this runs only after they decline the `open` that [SKILL.md](../../SKILL.md#commands) has you offer.
-- **On a workspace line** (`kitchen.zsh workspace` prints the path of the type's doc), take steps 1 and 4 and the reviewers' diff ranges from that doc. It runs the Gate once across the order's repositories, and the contract check and the mutation sweep through `kitchen.zsh each <KEY> --changed`, once in each repository with commits and against that repository's base. Steps 2 and 5 dispatch without `isolation`, since the workspace is not a git repository: each agent runs `kitchen.zsh workspace enter <KEY> verify-<KEY>` and works, and records any verdict, from the worktree it prints. A finding names its repository.
+- **On a workspace line** ([SKILL.md](../../SKILL.md#projects-of-several-repos)), with `<root>` the project root:
+  - The contract check runs as `kitchen.zsh each <KEY> --changed -- bash ~/.claude/skills/kitchen/dependencies/scripts/contract-check.sh origin/\$BASE --run`.
+  - The Gate runs once across the order's repos, as the type's doc says under Gate.
+  - The mutation sweep runs from clean trees as `KITCHEN_RULES=<root>/.claude/kitchen/house.md kitchen.zsh each <KEY> --changed -- python3 ~/.claude/skills/kitchen/dependencies/scripts/mutation-sweep.py origin/\$BASE`, since the Mutation line sits above every repo; that file wins over a `.claude/kitchen/house.md` a repo commits. Step 4 runs it once per repo with commits instead, from that repo's directory with the same `KITCHEN_RULES`, with `--since` the head that repo had when step 1 swept it.
+  - Reviewers get one diff range per repo with commits, `origin/<base>..HEAD` in that repo, each labelled with it. A finding names its repo, and `kitchen.zsh catch` takes it as written.
+  - Steps 2 and 5 dispatch without `isolation`: each agent runs `kitchen.zsh workspace enter <KEY> verify-<KEY>` and works, and records any verdict, from the worktree it prints.
 
 ## Steps
 
