@@ -1396,6 +1396,17 @@ handoff_refuses_an_order_that_is_not_co_write_or_has_no_worktree() {
   isyes "[[ ! -f $CODE_LOG ]]" 'nothing opened'
 }
 
+handoff_puts_code_on_path_from_the_app_when_it_is_missing() {
+  mkline; mkorder A mode=co-write > /dev/null; mkwt A
+  local bin="$HOME/Applications/Visual Studio Code.app/Contents/Resources/app/bin" d nocode=()
+  mkdir -p $bin
+  print -r -- $'#!/bin/sh\nprintf "app %s\\n" "$*" >> "$CODE_LOG"' > $bin/code; chmod +x $bin/code
+  for d in $path; do [[ -x $d/code ]] || nocode+=($d); done
+  OUT=$( export PATH=${(j.:.)nocode}; k handoff A 2>&1 ); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(<$CODE_LOG)" "app -n $(wt A)" 'the app code opens the worktree'
+}
+
 # --- catering deployments ---------------------------------------------------------
 
 a_project_whose_rules_lack_docs_is_not_set_up() {

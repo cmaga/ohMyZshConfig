@@ -820,6 +820,15 @@ filed() { # KEY TICKET WHY: a follow-up ticket filed for the order
     --arg t "$(now_iso)" --arg k "${2:?TICKET}" --arg w "$why"
 }
 
+code_on_path() { # puts VS Code's code command on PATH when it is missing, from the app in ~/Applications or /Applications
+  (( $+commands[code] )) && return
+  local app='Applications/Visual Studio Code.app/Contents/Resources/app/bin' bin
+  for bin in $HOME/$app /$app; do
+    [[ -x $bin/code ]] && { path=($bin $path); return; }
+  done
+  die "VS Code's code command is not on PATH, and no Visual Studio Code.app is in ~/Applications or /Applications"
+}
+
 handoff() { # KEY: open the co-write order's worktree in a new VS Code window; on a workspace line, each of its repos in a window of its own
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local slug; slug=$(slug_here) || exit 1
@@ -827,6 +836,7 @@ handoff() { # KEY: open the co-write order's worktree in a new VS Code window; o
   [[ $(jq -r '.mode // ""' $f) == co-write ]] || die "$1 is not a co-write order"
   local wt=$(wt_dir ${f:h:h} $1) dirs=() rows row label rdir base
   [[ -d $wt ]] || die "no worktree at $wt"
+  code_on_path
   if [[ -z $(ws_type ${f:h:h}) ]]; then
     dirs=($wt)
   else
@@ -848,6 +858,7 @@ stage() { # KEY: the catering deployment's PR as staged changes in its own revie
   local key=$(jq -r .key $f) project=$(jq -r .project ${f:h:h}/line.json) base=$(order_base $f)
   local wt=$project/.claude/worktrees/$key rv=$project/.claude/worktrees/review-$key
   [[ -d $wt ]] || die "no worktree at $wt"
+  code_on_path
   local head=$(git -C $wt rev-parse HEAD) mb
   git -C $wt fetch -q origin $base 2>/dev/null
   mb=$(git -C $wt merge-base $head origin/$base) || die "no merge base of $key and origin/$base"
