@@ -1,6 +1,6 @@
-# Workspace type: Brazil
+# Multi-repo type: Brazil
 
-A team's parent Brazil workspace, made by `brazil ws create`: one directory with no `.git` that holds the team's packages, each its own git repository. Nothing builds in it, so the version set it has or lacks never matters. Register it with `kitchen.zsh line add <ws> --workspace brazil`. Everything a project of several repos shares is in [SKILL.md](../../SKILL.md#projects-of-several-repos); this file is only what Brazil adds.
+A team's parent Brazil workspace, made by `brazil ws create`: one directory with no `.git` that holds the team's packages, each its own git repository. Nothing builds in it, so the version set it has or lacks never matters. Register it with `kitchen.zsh line add <ws> --multi-repo brazil`. Everything a project of several repos shares is in Projects of several repos in SKILL.md; this file is only what Brazil adds.
 
 | Path | What it is |
 | --- | --- |
@@ -11,7 +11,7 @@ A team's parent Brazil workspace, made by `brazil ws create`: one directory with
 
 ## Repos
 
-A package gets into the project with `brazil ws use -p <Pkg>` at `<ws>`. On a fresh workspace, open checks out the packages the team changes most before it reads them. The package's Brazil name is its name in `packages` and `station`.
+A package gets into the project with `brazil ws use -p <Pkg>` at `<ws>`. On a fresh workspace, open checks out the packages the team changes most before it reads them. The package's Brazil name is its name in `packages`.
 
 ## Bases
 
@@ -21,13 +21,15 @@ An order carries `version_set=<Group>/<Name>` besides `packages`, and a package'
 2. `brazil vs print --versionSet <set>` gives the package's version in it.
 3. That version's page, `https://code.amazon.com/packages/<Pkg>/releases/<version>`, read with `ReadInternalWebsites`, names the branch the build came from. That branch is the package's base, and the page's lines are the evidence intake sends.
 
-One order is one version set. A ticket whose packages need two is a `multi-phase-plan`, one part per version set on the same ticket, each `after` the one before; a catering deployment splits the same way. The PR description names the version set.
+One order is one version set. A ticket whose packages need two is a `multi-phase-plan`, one part per version set on the same ticket, each `after` the one before.
+
+A catering deployment whose packages span version sets splits the same way. The implementation plan lists the deployment's orders under it, one per version set in merge order, each naming its version set, its packages, and the tasks it builds, with the skeleton split by package. File the first as the plan's filing step says, and each other with `kitchen.zsh order part <DEPLOYMENT-KEY>` and the same fields, for its own packages alone; `order part` chains each after the one before, and the next deployment waits on the last. An order with no part of the skeleton does its Remove phases, runs `kitchen.zsh order set <KEY> stage=build`, and hands on by mode. A plan whose only deployment needs a version set other than the catering order's still files an epic, since the catering worktree is made from the catering order's. At polish, add to the catering order only the packages of its own version set; read the others from the project's checkout at `origin/<base>`, and name each to the user with the docs it still needs. The PR description names the version set.
 
 ## Gate
 
 The project's `Gate` is one package's checks, run from its directory, fastest first, ending in `brazil-build release`. Across an order it runs once, from the `src` directory of the worktree being checked (`<wt>/src`, or the verifier's), as `brazil-recursive-cmd --allPackages <the Gate command>`, which runs it in every package of the worktree in dependency order, each built against the worktree's copies of the others. A package on the wrong base fails there.
 
-After any build, `brazil-build` has rewritten `package-lock.json` in an npm package, and the sweep, the fold, and cleanup refuse a dirty tree. Where `kitchen.zsh workspace check <KEY>` warns of it, run `git -C <wt>/src/<Pkg> restore package-lock.json`, unless the order means to change that file.
+After any build, `brazil-build` has rewritten `package-lock.json` in an npm package, and the sweep, the fold, and cleanup refuse a dirty tree. Where `kitchen.zsh repos check <KEY>` warns of it, run `git -C <wt>/src/<Pkg> restore package-lock.json`, unless the order means to change that file.
 
 ## Limits
 

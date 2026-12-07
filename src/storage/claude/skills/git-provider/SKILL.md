@@ -85,11 +85,11 @@ Follow [crux mode](modes/crux.md) for pre-flight and every operation; the tables
 
 ### Push
 
-Publish the branch's commits to the PR, a new PR's included. GitHub and Bitbucket: `git push --force-with-lease -u origin HEAD`. CRUX never takes a `git push`; see its Push in [crux mode](modes/crux.md). Never push to the base branch.
+Publish the branch's commits to the PR, a new PR's included. GitHub and Bitbucket: `git push --force-with-lease -u origin HEAD`. CRUX never takes a `git push`; see its Push in crux mode. Never push to the base branch.
 
 ### Cut a branch
 
-Create a remote branch at the base's tip, for work that merges into it before the base: `git fetch origin {base}` and `git push origin origin/{base}:refs/heads/{name}`. It adds no commit, so nothing reaches the remote unreviewed. PRs then target `{name}` as their base. On CRUX see [crux mode](modes/crux.md).
+Create a remote branch at the base's tip, for work that merges into it before the base: `git fetch origin {base}` and `git push origin origin/{base}:refs/heads/{name}`. It adds no commit, so nothing reaches the remote unreviewed. PRs then target `{name}` as their base. On CRUX see crux mode.
 
 ### Create PR
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env zsh
-# The kitchen's polyrepo workspace type. A project is a directory that holds several git repositories side by side,
+# The kitchen's polyrepo multi-repo type. A project is a directory that holds several git repositories side by side,
 # <root>/<repo>, and is in no repository itself. An order works in <root>/.claude/worktrees/<name>, which holds a git
 # worktree of each repo the order's packages ({"<repo>": "<base>"}) list, each on its own base. The core finds this
-# file from the line's `workspace` field and calls
+# file from the line's `multi_repo` field and calls
 #
 #     polyrepo.zsh VERB PROJECT [ARG...]    rows and paths on stdout; a message on stderr and exit 1 on failure
 TYPE=polyrepo SUB= WTS=.claude/worktrees
@@ -55,7 +55,7 @@ verb_enter() { # PROJECT ORDER-FILE [NAME]: make worktree NAME (the order's key 
     [[ -d $own/.git ]] || die "$pkg is not a repository in $1: clone it there first"
     git -C $own fetch -q origin $BASE[$pkg] 2>/dev/null || die "$pkg has no branch $BASE[$pkg] on origin: fix the order's packages"
     if [[ $name != $key ]]; then
-      git -C $own rev-parse -q --verify "refs/heads/$key^{commit}" > /dev/null || die "$pkg has no branch $key: kitchen.zsh workspace enter $key first"
+      git -C $own rev-parse -q --verify "refs/heads/$key^{commit}" > /dev/null || die "$pkg has no branch $key: kitchen.zsh repos enter $key first"
       git -C $own worktree add -q --detach $d $key 2>/dev/null || die "could not add $pkg to worktree $name"
     elif git -C $own show-ref -q --verify refs/heads/$key; then
       git -C $own worktree add -q $d $key 2>/dev/null || die "could not add $pkg to worktree $name on its branch $key"

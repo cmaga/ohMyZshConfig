@@ -18,7 +18,7 @@ Set which model and effort each type of work runs on, so the user gets the best 
 
 ## Types
 
-The kitchen dispatches every role on one type ([SKILL.md](../../SKILL.md#subagents), whose table maps each role to its type): judgment, review, code, critical code, research, other family, or general. A step on a type moves every role mapped to it, so name those roles at the gate. A new role joins a type in that table; it never gets a lever of its own.
+The kitchen dispatches every role on one type (Subagents in SKILL.md, whose table maps each role to its type): judgment, review, code, critical code, research, other family, or general. A step on a type moves every role mapped to it, so name those roles at the gate. A new role joins a type in that table; it never gets a lever of its own.
 
 ## Lever state
 
@@ -40,7 +40,7 @@ Change nothing. Run `levers.py <account>` for every account and reply with:
 
 ## Default Mode
 
-Tune only the account the user names ("personal", "work" or "ms"; `amazon` is tuned per [Amazon](#amazon)). When they name none, tune each, one at a time: the account that hit its limit first runs every step through Apply before the next starts.
+Tune only the account the user names ("personal", "work" or "ms"; `amazon` is tuned per Amazon). When they name none, tune each, one at a time: the account that hit its limit first runs every step through Apply before the next starts.
 
 1. **Find the gap.** Ask at what point in the window the limit hit (e.g. hour 2.5 of the 5-hour session window). Gap = how far over sustainable the burn is (burn = window / hit-hour; gap = 1 - 1/burn): hit at 2.5/5 means burning 2x the budget, a 50% gap. An account that did not hit has room instead: ask its peak `/usage` percentage in a heavy window, u; room = 1 - u.
 2. **Target half the gap.** Limits are hit on the heaviest sessions only, so average sessions don't need the full cut — aim for gap/2 (2.5/5 → find 25% savings). Re-run this mode if the limit gets hit again; iterate rather than over-cut. Room works the same way: target the cost rise that closes half of it, (1-u)/(2u) — a 60% peak allows about 33% more.

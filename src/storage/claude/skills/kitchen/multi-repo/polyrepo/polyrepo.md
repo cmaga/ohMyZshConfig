@@ -1,6 +1,6 @@
-# Workspace type: polyrepo
+# Multi-repo type: polyrepo
 
-A directory that holds several git repositories side by side and is in no repository itself, with no build tool over them. Register it with `kitchen.zsh line add <root> --workspace polyrepo`. Everything a project of several repos shares is in [SKILL.md](../../SKILL.md#projects-of-several-repos); this file is only what polyrepo adds.
+A directory that holds several git repositories side by side and is in no repository itself, with no build tool over them. Register it with `kitchen.zsh line add <root> --multi-repo polyrepo`. Everything a project of several repos shares is in Projects of several repos in SKILL.md; this file is only what polyrepo adds.
 
 | Path | What it is |
 | --- | --- |
@@ -11,7 +11,7 @@ A directory that holds several git repositories side by side and is in no reposi
 
 ## Repos
 
-A repo gets into the project when the user clones it into `<root>`. Its directory name is its name in `packages` and `station`.
+A repo gets into the project when the user clones it into `<root>`. Its directory name is its name in `packages`.
 
 ## Bases
 

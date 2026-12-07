@@ -1,4 +1,4 @@
-# The Brazil workspace type's cases. scheduler.zsh sources this file and runs each function below the "# --- cases"
+# The Brazil multi-repo type's cases. scheduler.zsh sources this file and runs each function below the "# --- cases"
 # marker as a case; the helpers above it are not cases. The stubs tests/stubs/brazil and tests/stubs/cr go on PATH.
 BZ=${0:A:h}
 
@@ -26,12 +26,12 @@ bzws() {
   cp $PROJ/.claude/kitchen/house.md $WS/.claude/kitchen/house.md
   bzremote PkgA; bzremote PkgB; bztesting PkgB
   cp $BZ/stubs/{brazil,cr} $SB/bin/
-  kw $WS line add $WS --workspace brazil > /dev/null 2>&1
+  kw $WS line add $WS --multi-repo brazil > /dev/null 2>&1
   kw $WS line set ws guided_after=0 auto_after=0 > /dev/null 2>&1
 }
 bzorder() { # KEY [field=value...]: an auto order on one version set, PkgA on mainline and PkgB on testing
   kw $WS order new $1 status=ready recipe=feature mode=auto version_set=Team/development \
-    'packages={"PkgA":"mainline","PkgB":"testing"}' 'station=["PkgA/src/","PkgB/"]' "${@:2}" > /dev/null 2>&1
+    'packages={"PkgA":"mainline","PkgB":"testing"}' "${@:2}" > /dev/null 2>&1
 }
 bzcreate() { # NAME: worktree NAME as brazil makes it, each package's branch at the parent's HEAD tracking the parent's upstream
   brazil worktree create --workspace $WS --name $1 --versionSet Team/development -p PkgA -p PkgB > /dev/null
@@ -54,25 +54,25 @@ line_add_registers_the_workspace_from_a_package_a_worktree_or_a_worktree_package
   bzws; bzwt K1
   local d
   for d in $WS $WS/src/PkgA $WS/worktrees/K1 $WS/worktrees/K1/src/PkgB; do
-    eq "$(kw $d line add $d --workspace brazil 2>&1)" ws "from ${d#$CASE/}"
+    eq "$(kw $d line add $d --multi-repo brazil 2>&1)" ws "from ${d#$CASE/}"
   done
-  OUT=$(kw $CASE line add $CASE --workspace brazil 2>&1); RC=$?
+  OUT=$(kw $CASE line add $CASE --multi-repo brazil 2>&1); RC=$?
   eq $RC 1 'a directory in no workspace'
   mkdir -p $CASE/gitws/src; cp $WS/packageInfo $CASE/gitws/; git init -q $CASE/gitws
-  OUT=$(kw $CASE/gitws line add $CASE/gitws --workspace brazil 2>&1); RC=$?
+  OUT=$(kw $CASE/gitws line add $CASE/gitws --multi-repo brazil 2>&1); RC=$?
   eq $RC 1 'a workspace inside a git repository'
   eq "$(ls $KITCHEN_BOOK 2>/dev/null)" ws 'one line for the workspace, none for the others'
 }
 
 a_workspace_fresh_from_brazil_ws_create_registers_before_any_package_is_checked_out() {
   bzws
-  eq "$(kw $WS line add $WS --workspace brazil 2>&1)" ws 'line add from a workspace that holds only its packageInfo'
-  eq "$(jq -r .workspace $BOOKDIR/line.json 2>&1)" brazil 'registers it as a Brazil line'
+  eq "$(kw $WS line add $WS --multi-repo brazil 2>&1)" ws 'line add from a workspace that holds only its packageInfo'
+  eq "$(jq -r .multi_repo $BOOKDIR/line.json 2>&1)" brazil 'registers it as a Brazil line'
 }
 
 enter_creates_the_worktree_on_the_orders_version_set_with_each_package_on_its_own_base() {
   bzws; bzorder K1
-  eq "$(kw $WS workspace enter K1 2>/dev/null)" $WS/worktrees/K1 'prints the worktree'
+  eq "$(kw $WS repos enter K1 2>/dev/null)" $WS/worktrees/K1 'prints the worktree'
   has "$(cat $WS/worktrees/K1/packageInfo 2>&1)" 'versionSet = "Team/development"' 'pinned to the order'"'"'s version set'
   eq "$(git -C $(bzpkg K1 PkgA) rev-parse HEAD 2>&1)" "$(bztip PkgA mainline)" 'PkgA starts at mainline'
   eq "$(git -C $(bzpkg K1 PkgB) rev-parse HEAD 2>&1)" "$(bztip PkgB testing)" 'PkgB starts at testing, though brazil made its branch at the parent'"'"'s HEAD'
@@ -86,26 +86,26 @@ enter_again_repairs_a_half_made_worktree_keeps_committed_work_and_adds_a_package
   bzws; bzorder K1; bzcreate K1
   bzcommit K1 PkgA src/a.txt early
   local a=$(git -C $(bzpkg K1 PkgA) rev-parse HEAD)
-  OUT=$(kw $WS workspace enter K1 2>&1 > /dev/null)
+  OUT=$(kw $WS repos enter K1 2>&1 > /dev/null)
   eq "$(git -C $(bzpkg K1 PkgB) rev-parse HEAD)" "$(bztip PkgB testing)" 'a worktree brazil made and nothing aligned is put on its base'
   eq "$(git -C $(bzpkg K1 PkgA) rev-parse HEAD)" $a 'a package committed in before any enter keeps its commit'
   has "${(F)${(@M)${(@f)OUT}:#*PkgA*}}" 'holds work' 'and enter warns that it holds work'
   bzcommit K1 PkgB src/b.txt work
   local head=$(git -C $(bzpkg K1 PkgB) rev-parse HEAD)
-  kw $WS workspace enter K1 > /dev/null 2>&1
+  kw $WS repos enter K1 > /dev/null 2>&1
   eq "$(git -C $(bzpkg K1 PkgB) rev-parse HEAD)" $head 'entering again leaves committed work where it is'
   bzremote PkgC; bztesting PkgC
   kw $WS order set K1 'packages={"PkgA":"mainline","PkgB":"testing","PkgC":"testing"}' > /dev/null 2>&1
-  kw $WS workspace enter K1 > /dev/null 2>&1
+  kw $WS repos enter K1 > /dev/null 2>&1
   eq "$(git -C $(bzpkg K1 PkgC) rev-parse --abbrev-ref '@{u}' 2>&1) $(git -C $(bzpkg K1 PkgC) rev-parse HEAD 2>&1)" "origin/testing $(bztip PkgC testing)" 'the package the order gained is added on its base, tracking it'
   eq "$(git -C $(bzpkg K1 PkgA) rev-parse HEAD) $(git -C $(bzpkg K1 PkgB) rev-parse HEAD)" "$a $head" 'and the others stay as they were'
 }
 
 enter_again_after_a_base_fix_moves_a_package_the_order_never_changed_onto_its_new_base() {
   bzws; bzorder K1
-  kw $WS workspace enter K1 > /dev/null 2>&1
+  kw $WS repos enter K1 > /dev/null 2>&1
   kw $WS order set K1 'packages={"PkgA":"mainline","PkgB":"mainline"}' > /dev/null 2>&1
-  kw $WS workspace enter K1 > /dev/null 2>&1
+  kw $WS repos enter K1 > /dev/null 2>&1
   eq "$(git -C $(bzpkg K1 PkgB) rev-parse HEAD 2>&1) $(git -C $(bzpkg K1 PkgB) rev-parse --abbrev-ref '@{u}' 2>&1)" "$(bztip PkgB mainline) origin/mainline" 'PkgB sits on its fixed base, tracking it'
   bzcommit K1 PkgA src/a.txt two
   ( cd $WS/worktrees/K1/src 2>/dev/null && cr --all --summary t --no-open ) > /dev/null 2>&1
@@ -115,11 +115,11 @@ enter_again_after_a_base_fix_moves_a_package_the_order_never_changed_onto_its_ne
 enter_refuses_a_version_set_the_worktree_is_not_pinned_to_and_a_base_origin_lacks() {
   bzws; bzorder K1; bzwt K1
   kw $WS order set K1 version_set=Other/development > /dev/null 2>&1
-  OUT=$(kw $WS workspace enter K1 2>&1); RC=$?
+  OUT=$(kw $WS repos enter K1 2>&1); RC=$?
   eq $RC 1 'a pinned worktree is not pinned again'
   has "$OUT" Team/development 'and says what it is pinned to'
   bzorder K2 'packages={"PkgA":"nosuchbranch"}'
-  OUT=$(kw $WS workspace enter K2 2>&1); RC=$?
+  OUT=$(kw $WS repos enter K2 2>&1); RC=$?
   eq $RC 1 'a base origin lacks'
   has "$OUT" nosuchbranch 'is named'
 }
@@ -127,7 +127,7 @@ enter_refuses_a_version_set_the_worktree_is_not_pinned_to_and_a_base_origin_lack
 two_enters_at_once_leave_both_worktrees_whole() {
   bzws; bzorder K1; bzorder K2
   export BRAZIL_STUB_HOLD=2
-  kw $WS workspace enter K1 > /dev/null 2>&1 & kw $WS workspace enter K2 > /dev/null 2>&1 & wait
+  kw $WS repos enter K1 > /dev/null 2>&1 & kw $WS repos enter K2 > /dev/null 2>&1 & wait
   unset BRAZIL_STUB_HOLD
   local k
   for k in K1 K2; do
@@ -162,7 +162,7 @@ each_check_and_the_gate_refuse_a_worktree_that_lacks_a_package_the_order_lists()
   OUT=$(kw $WS each K1 -- true 2>&1); RC=$?
   isyes '(( RC ))' 'each exits non-zero'
   has "$OUT" PkgB 'each names the missing package'
-  OUT=$(kw $WS workspace check K1 2>&1); RC=$?
+  OUT=$(kw $WS repos check K1 2>&1); RC=$?
   isyes '(( RC ))' 'check exits non-zero'
   has "$OUT" PkgB 'check names it'
   OUT=$(kw $WS order gated K1 2>&1); RC=$?
@@ -175,7 +175,7 @@ the_verify_worktree_holds_the_gated_change_and_a_verdict_from_it_covers_that_cha
   bzws; bzorder K1; bzwt K1
   bzcommit K1 PkgA src/a.txt two; bzcommit K1 PkgB src/b.txt two
   kw $WS order gated K1 > /dev/null 2>&1
-  eq "$(kw $WS workspace enter K1 verify-K1 2>/dev/null)" $WS/worktrees/verify-K1 'the verifier gets a worktree of its own'
+  eq "$(kw $WS repos enter K1 verify-K1 2>/dev/null)" $WS/worktrees/verify-K1 'the verifier gets a worktree of its own'
   local p
   for p in PkgA PkgB; do
     eq "$(git -C $(bzpkg verify-K1 $p) rev-parse HEAD 2>&1)" "$(git -C $(bzpkg K1 $p) rev-parse HEAD)" "$p at the tip of the order branch"
@@ -189,11 +189,11 @@ the_verify_worktree_holds_the_gated_change_and_a_verdict_from_it_covers_that_cha
 
 check_fails_naming_the_package_that_does_not_track_its_base() {
   bzws; bzorder K1; bzwt K1
-  OUT=$(kw $WS workspace check K1 2>/dev/null); RC=$?
+  OUT=$(kw $WS repos check K1 2>/dev/null); RC=$?
   eq $RC 0 'every package tracks its base'
   has "${(F)${(@M)${(@f)OUT}:#PkgB*}}" origin/testing 'the PkgB row says what it tracks'
   git -C $(bzpkg K1 PkgB) branch -q --set-upstream-to=origin/mainline K1
-  OUT=$(kw $WS workspace check K1 2>&1 > /dev/null); RC=$?
+  OUT=$(kw $WS repos check K1 2>&1 > /dev/null); RC=$?
   eq $RC 1 'a package tracking another branch'
   has "$OUT" PkgB 'is named'
   lacks "$OUT" PkgA 'alone'
@@ -230,21 +230,21 @@ prune_runs_the_teardown_of_each_package_of_the_verify_worktree() {
   has "$OUT" 'removed verify-K1' 'then the verify worktree went'
 }
 
-workspace_enter_gives_each_package_its_vault_and_still_prints_only_the_path() {
+repos_enter_gives_each_package_its_vault_and_still_prints_only_the_path() {
   bzws; bzorder K1
-  OUT=$(kw $WS workspace enter K1 2>/dev/null)
+  OUT=$(kw $WS repos enter K1 2>/dev/null)
   eq "$OUT" $WS/worktrees/K1 'stdout is the worktree path alone'
   eq "$(sort $VAULT_LOG 2>&1)" "sync $(bzpkg K1 PkgA)"$'\n'"sync $(bzpkg K1 PkgB)" 'the vault is synced once in each package'
 }
 
-workspace_bases_lists_each_package_of_the_order_with_its_base() {
+repos_bases_lists_each_package_of_the_order_with_its_base() {
   bzws; bzorder K1
-  eq "$(kw $WS workspace bases K1 2>&1)" $'PkgA\tmainline\nPkgB\ttesting' 'one package<TAB>base row each'
+  eq "$(kw $WS repos bases K1 2>&1)" $'PkgA\tmainline\nPkgB\ttesting' 'one package<TAB>base row each'
 }
 
 handoff_opens_each_package_of_the_worktree_in_a_window_of_its_own() {
   bzws; bzorder K1 mode=co-write
-  kw $WS workspace enter K1 > /dev/null 2>&1
+  kw $WS repos enter K1 > /dev/null 2>&1
   OUT=$(kw $WS handoff K1 2>&1); RC=$?
   eq $RC 0 'exit code'
   eq "$(sort $CODE_LOG 2>&1)" "-n $(bzpkg K1 PkgA)"$'\n'"-n $(bzpkg K1 PkgB)" 'code opens each package in a new window, never the worktree root'

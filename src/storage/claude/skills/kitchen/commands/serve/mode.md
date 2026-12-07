@@ -12,7 +12,7 @@ Intake recommends a mode with the recipe and the review call, and the user appro
 
 ## Which modes a project has
 
-Not every project has every mode available to it. `kitchen.zsh modes` prints the ones this project has. An order runs only in those its recipe takes, plus `guided` where the [list below](#which-recipes-take-which-modes) allows it on any project. Recommend only those, since `kitchen.zsh order set` refuses any other.
+Not every project has every mode available to it. `kitchen.zsh modes` prints the ones this project has. An order runs only in those its recipe takes, plus `guided` where the list below allows it on any project. Recommend only those, since `kitchen.zsh order set` refuses any other.
 
 ## Which recipes take which modes
 
@@ -24,7 +24,7 @@ Not every project has every mode available to it. `kitchen.zsh modes` prints the
 
 ## How to pick one
 
-Pick only among the modes the order can run in ([above](#which-modes-a-project-has)); when that is one mode, it is the pick. Otherwise go down this list, skip a rule whose mode the recipe does not take, and take the first rule that matches. When its mode is locked, take the nearest mode the order can run in toward co-write, in the order auto, guided, co-write. Read the project rules first (`kitchen.zsh rules`), and the files you expect the order to touch.
+Pick only among the modes the order can run in (Which modes a project has, above); when that is one mode, it is the pick. Otherwise go down this list, skip a rule whose mode the recipe does not take, and take the first rule that matches. When its mode is locked, take the nearest mode the order can run in toward co-write, in the order auto, guided, co-write. Read the project rules first (`kitchen.zsh rules`), and the files you expect the order to touch.
 
 1. **The project names one.** A line under Intake defaults in the project rules gives a mode for this kind of ticket. That is the user's earlier call, so it wins.
 2. **Guided, for risk.** A mistake would be expensive and the checks could not catch it: a data model, an interface between parts, or how something fails. Touching a path listed under Critical paths counts. The user makes those calls at the [chef's table](../cook/stations/chefs-table.md), and the line writes the code.

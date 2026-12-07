@@ -2,13 +2,13 @@
 
 Once an order's design exists, put the calls that are the user's to them before any test or code is written against it. A call made alone reaches the user at review, after the code is built on it, and overturning it there costs a rebuild.
 
-Every recipe that ships code runs this station after its design step. A `catering` order and its deployments make their calls in the plan, and use only [A piece with no precedent](#a-piece-with-no-precedent), for a deployment's skeleton.
+Every recipe that ships code runs this station after its design step. A `catering` order and its deployments make their calls in the plan, and use only A piece with no precedent, for a deployment's skeleton.
 
 ## Which calls are the user's
 
-A call is something the design changes or adds. Leaving a thing as it is, or declining work outside the order's intent, is not one. A change to something the ticket says to keep is not one either: it goes the [design route](../../../SKILL.md#autonomy). Anything else the design changes to reach the intent is a call, however far it reaches.
+A call is something the design changes or adds. Leaving a thing as it is, or declining work outside the order's intent, is not one. A change to something the ticket says to keep is not one either: it goes the design route. Anything else the design changes to reach the intent is a call, however far it reaches.
 
-Classify each call first, per [SKILL.md](../../../SKILL.md#non-negotiables): one that a run, a read, or the repo's own precedent can settle is settled that way. Of the rest, a call is the user's when a mistake in it would be costly, no check would catch it, and it is one of these:
+Classify each call first, per Non-negotiables in SKILL.md: one that a run, a read, or the repo's own precedent can settle is settled that way. Of the rest, a call is the user's when a mistake in it would be costly, no check would catch it, and it is one of these:
 
 - **Stored or wire data**: the shape of a table, a migration, a message, or a file another process reads.
 - **An interface another part uses**: an endpoint, a public signature, a config key, the contract between two systems.
@@ -34,7 +34,7 @@ End the message with one line naming any calls you settled yourself, so the user
 
 The user approves the list, or names the calls to change or discuss. Take those one at a time. What they decide binds every later session on the order.
 
-When the user has said they will not answer ("go with your recommendation", "I can't answer today"), do not stop: send the list with what you chose, log each call with plain `kitchen.zsh decide`, flag the PR as for any call made alone ([Autonomy](../../../SKILL.md#autonomy)), and carry on.
+When the user has said they will not answer ("go with your recommendation", "I can't answer today"), do not stop: send the list with what you chose, log each call with plain `kitchen.zsh decide`, flag the PR as for any call made alone (Autonomy), and carry on.
 
 ## A piece with no precedent
 
@@ -59,7 +59,7 @@ Once a call is answered, or a piece's last part is agreed:
 A headless session never decides a call of the user's and never builds past one:
 
 1. Stop any worker whose code depends on the call, and commit anything uncommitted on the branch: `wip: design sketch`, or `wip: <step>` when code is already written.
-2. Write the message from [Put them to the user](#put-them-to-the-user) to a file.
+2. Write the message from Put them to the user to a file.
 3. Run `kitchen.zsh order set <KEY> status=ready pid=0 stage=calls calls=@<file> "question=waiting on your calls: <n>"`, and end the session.
 
 The order then waits in `/kitchen status` until the user takes it, and it keeps its mode. The session they take it in:
@@ -72,4 +72,4 @@ The session the scheduler starts next brings the design in line with the answers
 
 ## A call that comes up later
 
-A call of these kinds that first appears while the code is being written goes the same way, before any code is built on it. One a review turns up once the code exists goes the [design route](../../../SKILL.md#autonomy).
+A call of these kinds that first appears while the code is being written goes the same way, before any code is built on it. One a review turns up once the code exists goes the design route.

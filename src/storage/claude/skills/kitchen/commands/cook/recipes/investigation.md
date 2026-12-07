@@ -16,4 +16,4 @@ Investigation requests are read-only. They produce a cited explanation or a reco
 
 No PR, no [follow a PR](follow-a-pr.md), no architect station unless the investigation precedes a code change. If it does, say what the change is in the reply.
 
-**Reply:** the investigation output, each claim cited at the lines that show it, not the enclosing function. For "are we sure?" answers, include your real judgment with reasons. Push back if the premise is wrong (see [SKILL.md](../../../SKILL.md#autonomy)).
+**Reply:** the investigation output, each claim cited at the lines that show it, not the enclosing function. For "are we sure?" answers, include your real judgment with reasons. Push back if the premise is wrong (see Autonomy in SKILL.md).

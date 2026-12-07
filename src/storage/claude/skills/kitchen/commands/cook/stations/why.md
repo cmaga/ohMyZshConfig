@@ -4,7 +4,7 @@ Answer "why does X work this way", "why we picked Y", design rationale, regressi
 
 Investigate the motivation and intent behind code. The companion [how](how.md) station answers what the code does and how it works. `why` answers what forces led to its shape.
 
-Every spawn is a `general-purpose` agent told to write nothing, never `Explore`: investigators read whole threads and documents through the session's MCP tools, and the synthesizer spot-checks citations through them. Investigators take the explore role's model and the synthesizer the judgment role's ([SKILL.md](../../../SKILL.md#subagents)).
+Every spawn is a `general-purpose` agent told to write nothing, never `Explore`: investigators read whole threads and documents through the session's MCP tools, and the synthesizer spot-checks citations through them. Investigators take the explore role's model and the synthesizer the judgment role's (Subagents in SKILL.md).
 
 ## Operating posture
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env zsh
-# The kitchen's Brazil workspace type. A project is a team's parent Brazil workspace: no version set, packages
+# The kitchen's Brazil multi-repo type. A project is a team's parent Brazil workspace: no version set, packages
 # checked out into src/ as orders need them. An order works in `brazil worktree` <ws>/worktrees/<name>, pinned to the
 # order's version_set, each package on its own base from the order's packages ({"<Package>": "<base>"}). The core
-# finds this file from the line's `workspace` field and calls
+# finds this file from the line's `multi_repo` field and calls
 #
 #     brazil.zsh VERB PROJECT [ARG...]      rows and paths on stdout; a message on stderr and exit 1 on failure
 TYPE=brazil SUB=src/ WTS=worktrees

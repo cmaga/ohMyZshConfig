@@ -29,9 +29,9 @@ const PERF_ITEMS = ["Metric.", "Probe.", "Baseline.", "Rule."];
 const BOX = /^\s*- \[[ x]\] (.*)$/;
 
 const file = process.argv[2];
-const specFile = process.argv[3];
+const hldFile = process.argv[3];
 if (!file) {
-	console.error("Usage: node check-plan.mjs <plan.md> [<spec.md>]");
+	console.error("Usage: node check-plan.mjs <plan.md> [<high-level-design.md>]");
 	process.exit(2);
 }
 
@@ -100,35 +100,39 @@ const stripComments = (all) => {
 };
 
 const IMPLEMENTATION_TITLE = /: implementation plan$/;
-const DEPLOYMENT_FIELDS = ["Forced by", "Proof", "Touches", "Recipe"];
+const DEPLOYMENT_FIELDS = ["Forced by", "Proof", "Recipe"];
 const RECIPES = ["feature", "refactor", "bug-fix", "perf"];
-const TASK_FIELDS = ["Depends on", "Files", "Consumes", "Produces", "Decisions", "Work"];
+const TASK_FIELDS = ["Depends on", "Component", "Files", "Decisions", "Work"];
 const FIELD = /^- \*\*([^*]+?):\*\*\s*(.*)$/;
 const TASK_ID = /^D(\d+)\.P(\d+)\.T(\d+)$/;
 const TABLE_SECTIONS = new Map([
 	["Coverage", false],
-	["Checks today's code performs", true],
-	["Behavior in code the build deletes or rewrites", true],
+	["Today's code the build changes", true],
 ]);
-const SPEC_ID = /\*\*((?:FR|NFR)-\d+|[CX]-\d+\.T?\d+):\*\*/g;
+const COMPONENT_HEADING = /^### (C-\d+): \S/;
+const COMPONENT_ITEM = /^\s*- \*\*(C-\d+\.(T?)\d+):\*\*\s*(.*)$/;
+const REQUIREMENT_ID = /^(?:FR|NFR)-\d+$/;
 
 const list = (value) => value.split(",").map((v) => v.trim());
 const decsIn = (text) => text.match(/DEC-\d+/g) ?? [];
 const tableCells = (text) => text.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim());
+const requirementIds = (content) =>
+	content.filter((l) => l.text.startsWith("|")).map((l) => tableCells(l.text)[0]).filter((id) => REQUIREMENT_ID.test(id));
 
 const parseImplementation = (content) => {
-	const plan = { decisions: [], deployments: [], tables: [], sections: new Map() };
+	const plan = { decisions: [], components: new Set(), behaviors: [], tests: [], deployments: [], tables: [], sections: new Map() };
 	let section = null;
 	let dep = null;
 	let phase = null;
 	let task = null;
 	let table = null;
+	let item = null;
 	for (const { n, text } of content) {
 		let m;
 		if (text.startsWith("## ")) {
 			section = text.slice(3).trim();
 			plan.sections.set(section, n);
-			dep = phase = task = table = null;
+			dep = phase = task = table = item = null;
 			if ((m = section.match(/^Deployment (\d+): \S/))) {
 				dep = { n, num: Number(m[1]), phases: [], fields: new Map() };
 				plan.deployments.push(dep);
@@ -150,13 +154,26 @@ const parseImplementation = (content) => {
 		}
 		if (dep && text.startsWith("#### ")) {
 			if (phase && (m = text.match(/^#### (D(\d+)\.P(\d+)\.T(\d+)): \S/))) {
-				task = { n, id: m[1], d: Number(m[2]), p: Number(m[3]), dep, phase, fields: new Map() };
+				task = { n, id: m[1], d: Number(m[2]), p: Number(m[3]), num: Number(m[4]), dep, phase, fields: new Map() };
 				phase.tasks.push(task);
 			} else {
 				task = null;
 				fail(n, `task heading "${text}" is not "#### D<n>.P<n>.T<n>: <title>" inside a phase`);
 			}
 			continue;
+		}
+		if (section === "Components") {
+			if ((m = text.match(COMPONENT_HEADING))) plan.components.add(m[1]);
+			if ((m = text.match(COMPONENT_ITEM))) {
+				item = { n, id: m[1], text: m[3] };
+				(m[2] ? plan.tests : plan.behaviors).push(item);
+				continue;
+			}
+			if (item && text.trim() && !/^\s*(- |#|\|)/.test(text)) {
+				item.text += ` ${text.trim()}`;
+				continue;
+			}
+			item = null;
 		}
 		if ((m = text.match(FIELD))) {
 			const target = task ?? phase ?? dep;
@@ -185,7 +202,7 @@ const overlaps = (a, b) => {
 	return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 };
 
-const checkImplementation = (plan, spec) => {
+const checkImplementation = (plan, requirements) => {
 	const tasks = plan.deployments.flatMap((dep) => dep.phases.flatMap((phase) => phase.tasks));
 	const taskById = new Map(tasks.map((t) => [t.id, t]));
 	const listed = new Set(plan.decisions.map((d) => d.id));
@@ -218,35 +235,42 @@ const checkImplementation = (plan, spec) => {
 		dep.phases.forEach((phase, pi) => {
 			const where = `Deployment ${dep.num} Phase ${phase.num}`;
 			if (phase.num !== pi + 1) fail(phase.n, `${where} is phase ${pi + 1} of its deployment`);
-			if (phase.tasks.length > 1 && !field(phase, "Fan-out")?.value) {
-				fail(phase.n, `${where} holds ${phase.tasks.length} tasks and has no "- **Fan-out:**" line`);
-			}
-			if (phase.tasks.length > 3) fail(phase.n, `${where} holds ${phase.tasks.length} tasks, more than three`);
 
-			for (const t of phase.tasks) {
+			for (const [ti, t] of phase.tasks.entries()) {
 				if (t.d !== dep.num || t.p !== phase.num) fail(t.n, `${t.id} sits under Deployment ${dep.num} Phase ${phase.num}`);
+				if (t.num !== ti + 1) fail(t.n, `${t.id} is task ${ti + 1} of its phase`);
 				for (const name of TASK_FIELDS) {
 					if (missing(t, name)) fail(t.n, `${t.id} lacks a "- **${name}:**" line`);
-				}
-				for (const name of ["Depends on", "Consumes", "Produces"]) {
-					const f = field(t, name);
-					if (f?.value && f.value !== "none" && list(f.value).includes("")) {
-						fail(f.n, `${t.id} ${name} is not "none" or a comma-separated list`);
-					}
 				}
 				const files = field(t, "Files");
 				if (files?.value && !list(files.value).every((p) => /^`[^`\s]+`$/.test(p))) {
 					fail(files.n, `${t.id} Files is not a comma-separated list of backticked paths`);
 				}
+				const component = field(t, "Component");
+				if (component?.value && component.value !== "none") {
+					const ids = list(component.value);
+					if (ids.includes("")) fail(component.n, `${t.id} Component is not "none" or a comma-separated list`);
+					for (const id of ids.filter(Boolean)) {
+						if (!plan.components.has(id)) fail(component.n, `${t.id} names component ${id}, which is not under Components`);
+					}
+				}
 				const depends = field(t, "Depends on");
-				if (depends?.value && depends.value !== "none") {
-					for (const id of list(depends.value)) {
+				if (depends?.value) {
+					const ids = depends.value === "none" ? [] : list(depends.value);
+					if (ids.includes("")) fail(depends.n, `${t.id} Depends on is not "none" or a comma-separated list`);
+					let after = 0;
+					for (const id of ids) {
 						const target = taskById.get(id);
-						if (!target) fail(depends.n, `${t.id} depends on ${id}, which does not exist`);
-						else if (!(di > plan.deployments.indexOf(target.dep) || (target.dep === dep && pi > dep.phases.indexOf(target.phase)))) {
+						if (!target) {
+							fail(depends.n, `${t.id} depends on ${id}, which does not exist`);
+							continue;
+						}
+						if (!(di > plan.deployments.indexOf(target.dep) || (target.dep === dep && pi > dep.phases.indexOf(target.phase)))) {
 							fail(depends.n, `${t.id} depends on ${id}, in its own phase or a later one`);
 						}
+						if (target.dep === dep) after = Math.max(after, dep.phases.indexOf(target.phase) + 1);
 					}
+					if (pi > after) fail(t.n, `${t.id} belongs in Phase ${after + 1}, the first after every task it depends on`);
 				}
 				for (const name of TASK_FIELDS) {
 					for (const id of decsIn(field(t, name)?.value ?? "")) {
@@ -260,12 +284,6 @@ const checkImplementation = (plan, spec) => {
 				for (const b of phase.tasks.slice(i + 1)) {
 					const shared = filesOf(a).flatMap((x) => filesOf(b).filter((y) => overlaps(x, y)).map((y) => (x === y ? x : `${x} and ${y}`)));
 					if (shared.length) fail(b.n, `${a.id} and ${b.id} share a file in one phase: ${shared[0]}`);
-					for (const id of decsIn(field(a, "Produces")?.value ?? "")) {
-						if (decsIn(field(b, "Consumes")?.value ?? "").includes(id)) fail(b.n, `${a.id} produces ${id}, which ${b.id} consumes in the same phase`);
-					}
-					for (const id of decsIn(field(b, "Produces")?.value ?? "")) {
-						if (decsIn(field(a, "Consumes")?.value ?? "").includes(id)) fail(b.n, `${b.id} produces ${id}, which ${a.id} consumes in the same phase`);
-					}
 				}
 			});
 		});
@@ -293,16 +311,21 @@ const checkImplementation = (plan, spec) => {
 		}
 	}
 
-	if (spec) {
-		const coverage = plan.tables.find((t) => t.section === "Coverage");
-		const at = coverage ? column(coverage, "Spec item") : -1;
-		const covered = new Set(coverage && at !== -1 ? coverage.rows.flatMap((r) => list(r.cells[at] ?? "")) : []);
-		const line = plan.sections.get("Coverage") ?? 1;
-		for (const { text } of spec) {
-			for (const m of text.matchAll(SPEC_ID)) {
-				if (!covered.has(m[1])) fail(line, `spec id ${m[1]} is missing from the Coverage table`);
-			}
+	const behaviorIds = new Set(plan.behaviors.map((b) => b.id));
+	for (const test of plan.tests) {
+		const proves = test.text.match(/\bProves\b(.*)$/)?.[1] ?? "";
+		for (const id of proves.match(/\bC-\d+\.\d+\b/g) ?? []) {
+			if (!behaviorIds.has(id)) fail(test.n, `${test.id} proves ${id}, which no component lists`);
 		}
+	}
+
+	const coverage = plan.tables.find((t) => t.section === "Coverage");
+	const at = coverage ? column(coverage, "Item") : -1;
+	const covered = new Set(coverage && at !== -1 ? coverage.rows.flatMap((r) => list(r.cells[at] ?? "")) : []);
+	const line = plan.sections.get("Coverage") ?? 1;
+	const owed = [...plan.behaviors, ...plan.tests].map((i) => i.id).concat(requirements);
+	for (const id of new Set(owed)) {
+		if (!covered.has(id)) fail(line, `${id} is missing from the Coverage table`);
 	}
 };
 
@@ -310,7 +333,7 @@ const lines = readLines(file);
 const content = stripComments(lines);
 const title = content.find((l) => l.text.startsWith("# "));
 if (title && IMPLEMENTATION_TITLE.test(title.text.trim())) {
-	checkImplementation(parseImplementation(content), specFile && stripComments(readLines(specFile)));
+	checkImplementation(parseImplementation(content), hldFile ? requirementIds(stripComments(readLines(hldFile))) : []);
 	for (const p of problems) console.error(p);
 	process.exit(problems.length ? 1 : 0);
 }

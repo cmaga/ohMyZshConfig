@@ -1,8 +1,8 @@
 <!--
-Catering's plan (recipes/catering/plan.md), a high-level design. Written to
-<docs>/plan.md in the catering order's worktree, untracked. For the user or an
+Catering's plan (recipes/catering/high-level-design.md), a high-level design. Written to
+<docs>/high-level-design.md in the catering order's worktree, untracked. For the user or an
 engineering team to review: plain language, no schemas or code (they belong in
-the spec), as long as a reviewer needs and no longer. Every section earns its
+the implementation plan), as long as a reviewer needs and no longer. Every section earns its
 place: a sentence a reviewer would not act on goes.
 
 - Keep every heading as written. A heading marked "only when it applies" goes
@@ -107,7 +107,7 @@ gets the ticket.>
 
 ## Deployment
 
-<How the work ships: how many milestones, and what each waits on from the one
+<How the work ships: how many deployments, and what each waits on from the one
 before.>
 
 ### Where It Deploys
@@ -123,7 +123,7 @@ before.>
 <Only when it applies. A constraint of the environment that shapes the design,
 and how the design meets it.>
 
-### Milestones
+### Deployments
 
 #### 1. <Name>
 

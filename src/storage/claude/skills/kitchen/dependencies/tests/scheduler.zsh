@@ -67,10 +67,10 @@ fresh() {
   git clone -q $CASE/origin.git $CASE/proj 2>/dev/null
   PROJ=$CASE/proj
   BOOKDIR=$CASE/book/proj
-  unset KITCHEN_WORKSPACES
-  # a workspace type's tools reach outside the sandbox everywhere but in its own cases, which put its stubs in place
+  unset KITCHEN_MULTI_REPO
+  # a multi-repo type's tools reach outside the sandbox everywhere but in its own cases, which put its stubs in place
   local t
-  for t in ${HERE:h:h}/workspaces/*/tests/stubs/*(N:t); do cp $HERE/stubs/forbidden $SB/bin/$t; done
+  for t in ${HERE:h:h}/multi-repo/*/tests/stubs/*(N:t); do cp $HERE/stubs/forbidden $SB/bin/$t; done
   export KITCHEN_BOOK=$CASE/book OC_CALLS=$CASE/oc.calls OC_MODE=$CASE/oc.mode GH_STATE=$CASE/gh
   export TICKET_LOG=$CASE/ticket.log VAULT_LOG=$CASE/vault.log CODE_LOG=$CASE/code.log OPEN_LOG=$CASE/open.log VICTIM_FILE=$CASE/victim.pid
 }
@@ -149,16 +149,16 @@ verdict() { kw $(wt A) order verdict A $1 notes > /dev/null }
 sample() { OUT=$(kw $(wt A) sample A 2>&1) }
 clean_change() { sampled; wtcommit A src/a.txt two; gated; verdict PASS }
 
-# a workspace type named trip that logs every call and fails, so a case can tell whether the core asked any type
+# a multi-repo type named trip that logs every call and fails, so a case can tell whether the core asked any type
 tripwire() {
   mkdir -p $SB/trip/trip
   print -r -- $'printf "%s\\n" "$*" >> "$TRIP_LOG"\nexit 1' > $SB/trip/trip/trip.zsh
-  export KITCHEN_WORKSPACES=$SB/trip TRIP_LOG=$CASE/trip.log
+  export KITCHEN_MULTI_REPO=$SB/trip TRIP_LOG=$CASE/trip.log
 }
 # a project that is a directory of two repos, A merging into main and B into testing, and the line that names its type
 fakews() {
   WS=$CASE/ws BOOKDIR=$KITCHEN_BOOK/ws
-  mkdir -p $WS/src $WS/worktrees $WS/.claude/kitchen $SB/types/fake; touch $WS/.fakeworkspace
+  mkdir -p $WS/src $WS/worktrees $WS/.claude/kitchen $SB/types/fake; touch $WS/.fakemultirepo
   cp $PROJ/.claude/kitchen/house.md $WS/.claude/kitchen/house.md
   cp -R $CASE/origin.git $CASE/originB.git
   git clone -q $CASE/originB.git $CASE/bseed 2>/dev/null
@@ -166,8 +166,8 @@ fakews() {
   git -C $CASE/bseed add -A; git -C $CASE/bseed commit -q -m testing; git -C $CASE/bseed push -q origin testing 2>/dev/null
   git clone -q $CASE/origin.git $WS/src/A 2>/dev/null; git clone -q $CASE/originB.git $WS/src/B 2>/dev/null
   cp $HERE/stubs/ws-fake.zsh $SB/types/fake/fake.zsh; print doc > $SB/types/fake/fake.md
-  export KITCHEN_WORKSPACES=$SB/types
-  kw $WS line add $WS --workspace fake > /dev/null 2>&1
+  export KITCHEN_MULTI_REPO=$SB/types
+  kw $WS line add $WS --multi-repo fake > /dev/null 2>&1
   kw $WS line set ws guided_after=0 auto_after=0 > /dev/null 2>&1
 }
 wsorder() { kw $WS order new $1 status=ready recipe=feature mode=auto 'packages={"A":"main","B":"testing"}' "${@:2}" > /dev/null 2>&1 }
@@ -216,6 +216,7 @@ claim_records_the_session() {
   eq "$(ord A pid)" $CLAIMER pid
   eq "$(ord A claimed_from)" ready claimed_from
   eq "$(ord A builder)" sess-A builder
+  eq "$(ord A session)" sess-A session
 }
 
 claiming_an_auto_order_from_a_user_session_makes_it_guided_for_good() {
@@ -351,18 +352,6 @@ never_more_than_max_cooking_sessions_per_project() {
   eq $(ncalls) 2 'sessions after the second pass'
   eq "$(k order list cooking | wc -l | tr -d ' ')" 2 'cooking orders'
   eq "$(ord C status)" ready 'the third waits'
-}
-
-orders_with_overlapping_stations_never_run_at_once() {
-  mkline max_cooking=3; mode hang
-  mkorder A 'station=["src/a"]' > /dev/null
-  mkorder B 'station=["src/a/b"]' > /dev/null
-  mkorder C 'station=["lib"]' > /dev/null
-  tick; wait_calls 2; nap 20
-  eq $(ncalls) 2 'sessions'
-  eq "$(ord A status)" cooking A
-  eq "$(ord B status)" ready 'B overlaps A'
-  eq "$(ord C status)" cooking C
 }
 
 # --- after chains -----------------------------------------------------------------
@@ -766,17 +755,9 @@ sample_says_review_for_an_order_flagged_at_intake() {
   eq "$(ord A review_why)" 'looks and feels' reason
 }
 
-sample_leaves_a_waiting_path_inside_the_orders_station_to_intake() {
-  mkline; mkorder A status=pr-open 'station=["secrets/"]' > /dev/null; mkwt A
-  wtcommit A secrets/key.txt x; gated; verdict PASS
-  sample
-  eq "$OUT" no output
-  eq "$(ord A review)" false review
-}
-
 sample_says_no_for_a_clean_auto_change_whatever_else_waits() {
   clean_change
-  mkorder B status=pr-open review=true pr_opened=$(today_str) > /dev/null
+  mkorder B status=pr-open review=true > /dev/null
   sample
   eq "$OUT" no output
   eq "$(ord A review)" false 'no daily sample'
@@ -1445,8 +1426,8 @@ a_path_row_with_a_bare_pipe_is_not_set_up() {
 
 the_scheduler_never_starts_a_catering_order() {
   mkline; mode hang
-  mkorder C1 recipe=catering stage=plan > /dev/null
-  mkorder C2 recipe=catering stage=building > /dev/null
+  mkorder C1 recipe=catering stage=high-level-design > /dev/null
+  mkorder C2 recipe=catering stage=implementation > /dev/null
   mkorder C3 recipe=catering > /dev/null
   tick; nap 20
   eq $(ncalls) 0 'sessions'
@@ -1488,21 +1469,21 @@ a_merged_pr_on_a_catering_order_closes_it_like_any_other() {
 a_merged_pr_on_a_catering_order_that_is_its_own_deployment_returns_it_to_wrap_up() {
   mkline; mkpr C 7; mkwt C
   k order set C catering=C stage=build > /dev/null
-  print -r -- 'plan' > $(wt C)/plan.md
+  print -r -- 'plan' > $(wt C)/high-level-design.md
   setpr 7 MERGED u2
   tick
-  eq "$(ord C status)" ready 'waits for its wrap-up, not done'
+  eq "$(ord C status)" ready 'waits for its polish, not done'
   eq "$(ord C recipe)" catering recipe
-  eq "$(ord C stage)" building stage
-  eq "$(jq -r 'has("catering") or has("verdict") or has("station")' $BOOKDIR/orders/C.json)" false 'no longer a deployment, and no PR state left'
+  eq "$(ord C stage)" polish stage
+  eq "$(jq -r 'has("catering") or has("verdict")' $BOOKDIR/orders/C.json)" false 'no longer a deployment, and no PR state left'
   eq "$(ord C pr)" '' 'its merged PR is cleared for the docs PR'
-  isyes "[[ -f $(wt C)/plan.md ]]" 'the worktree and its documents stay'
-  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C merged' $TICKET_LOG" 'the ticket waits for the wrap-up'
+  isyes "[[ -f $(wt C)/high-level-design.md ]]" 'the worktree and its documents stay'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C merged' $TICKET_LOG" 'the ticket waits for the polish'
   OUT=$(k status 2>&1)
-  has "$OUT" 'wrap it up with /kitchen cook C' 'the catch-up says so'
+  has "$OUT" 'polish it with /kitchen cook C' 'the catch-up says so'
   has "$OUT" 'READY     C  co-write  approved' 'listed for the user, as every catering order is'
   OUT=$(k order close C 2>&1)
-  eq "$(ord C status)" done 'the wrap-up close is a normal close'
+  eq "$(ord C status)" done 'the polish close is a normal close'
 }
 
 a_catering_order_that_is_its_own_deployment_counts_its_merge_in_the_deployments_mode() {
@@ -1512,7 +1493,7 @@ a_catering_order_that_is_its_own_deployment_counts_its_merge_in_the_deployments_
   eq "$(k modes)" co-write 'guided waits on one merged co-write order'
   setpr 7 MERGED u2
   tick
-  eq "$(ord C status)" ready 'still waits for its wrap-up'
+  eq "$(ord C status)" ready 'still waits for its polish'
   has "$(k modes)" guided 'the deployment merged in co-write, so guided unlocks'
 }
 
@@ -1562,11 +1543,11 @@ status_lists_skeleton_deployments_first_and_hides_orders_waiting_on_their_after_
   has "$OUT" 'kitchen stage P' 'review row names stage'
 }
 
-status_names_no_stage_command_on_a_workspace_line() {
+status_names_no_stage_command_in_a_multi_repo_project() {
   fakews; wsorder D status=pr-open review=true catering=E1 pr=$(prurl 1)
   OUT=$(kw $WS status 2>&1)
   has "$OUT" '  REVIEW    D' 'review row'
-  lacks "$OUT" 'kitchen stage' 'stage refuses a workspace line, so the row names no stage command'
+  lacks "$OUT" 'kitchen stage' 'stage refuses a multi-repo project, so the row names no stage command'
 }
 
 stage_shows_the_prs_change_staged_in_a_review_worktree_and_rebuilds_it() {
@@ -1634,9 +1615,20 @@ an_order_transcript_conversation_prints_only_what_the_user_and_the_session_said(
   isyes "! k order transcript A --bogus > /dev/null 2>&1" 'an unknown option refuses'
 }
 
-# --- workspace types --------------------------------------------------------------
+an_order_transcript_is_the_last_session_that_wrote_the_order_other_than_this_one() {
+  mkline; ( export CLAUDE_CODE_SESSION_ID=s1; k order new A > /dev/null )
+  eq "$(ord A session)" s1 'the session that made it'
+  ( export CLAUDE_CODE_SESSION_ID=s2; k order set A step=one > /dev/null )
+  eq "$(ord A session)" s2 'the session that wrote it last'
+  eq "$(ord A last_session)" s1 'the one before'
+  mkdir -p $HOME/.claude/projects/p; print -r -- '{}' > $HOME/.claude/projects/p/s1.jsonl; print -r -- '{}' > $HOME/.claude/projects/p/s2.jsonl
+  eq "$(export CLAUDE_CODE_SESSION_ID=s2; k order transcript A)" $HOME/.claude/projects/p/s1.jsonl 'the session that wrote it last reads the one before'
+  eq "$(export CLAUDE_CODE_SESSION_ID=s3; k order transcript A)" $HOME/.claude/projects/p/s2.jsonl 'a new session reads the last'
+}
 
-an_untyped_line_never_calls_a_workspace_type() {
+# --- multi-repo types -------------------------------------------------------------
+
+an_untyped_line_never_calls_a_multi_repo_type() {
   tripwire
   mkline; mkorder A status=pr-open > /dev/null; mkwt A
   wtcommit A src/a.txt two; wtcommit A secrets/key.txt x
@@ -1646,13 +1638,13 @@ an_untyped_line_never_calls_a_workspace_type() {
   k order base A > /dev/null; k rules > /dev/null; k house > /dev/null; k status > /dev/null; k order list > /dev/null
   k order set A status=done > /dev/null; k prune > /dev/null
   tick
-  OUT=$(k workspace 2>&1); RC=$?
-  eq $RC 0 'workspace on a line with no type'
+  OUT=$(k repos 2>&1); RC=$?
+  eq $RC 0 'repos on a line with no type'
   eq "$OUT" '' 'prints nothing'
-  OUT=$(k workspace enter A 2>&1); RC=$?
+  OUT=$(k repos enter A 2>&1); RC=$?
   eq $RC 1 'a verb on a line with no type'
-  has "$OUT" 'names no workspace type' 'says so'
-  isyes "[[ ! -f $TRIP_LOG ]]" 'no workspace type was called by any of it'
+  has "$OUT" 'names no multi-repo type' 'says so'
+  isyes "[[ ! -f $TRIP_LOG ]]" 'no multi-repo type was called by any of it'
 }
 
 line_add_without_a_type_is_what_it_was_and_a_type_is_asked_only_when_named() {
@@ -1662,9 +1654,9 @@ line_add_without_a_type_is_what_it_was_and_a_type_is_asked_only_when_named() {
   eq $RC 1 'exit code'
   has "$OUT" "$CASE/nowhere is not a git checkout" 'the message it always had'
   isyes "[[ ! -f $TRIP_LOG ]]" 'no type is asked when none is named'
-  OUT=$(kw $CASE line add $CASE/nowhere --workspace trip 2>&1); RC=$?
+  OUT=$(kw $CASE line add $CASE/nowhere --multi-repo trip 2>&1); RC=$?
   eq $RC 1 'a named type that does not hold the path'
-  has "$OUT" 'is not in a trip workspace' 'refuses'
+  has "$OUT" 'is not in a trip multi-repo project' 'refuses'
   eq "$([[ -f $TRIP_LOG ]] && <$TRIP_LOG)" "root $CASE/nowhere" 'and the type was asked exactly that'
 }
 
@@ -1680,28 +1672,28 @@ an_untyped_orders_ids_are_the_plain_git_ones() {
   eq "$(ord A approved)" $want 'approved by its commit is the same id'
 }
 
-the_core_names_no_installed_workspace_type() {
+the_core_names_no_installed_multi_repo_type() {
   local kitchen=${HERE:h:h} t
-  for t in $kitchen/workspaces/*(N/:t); do
-    eq "$(grep -rliw $t $kitchen --exclude-dir=workspaces --exclude-dir=evals --exclude-dir=__pycache__)" '' "files outside workspaces/ naming $t"
+  for t in $kitchen/multi-repo/*(N/:t); do
+    eq "$(grep -rliw $t $kitchen --exclude-dir=multi-repo --exclude-dir=evals --exclude-dir=__pycache__)" '' "files outside multi-repo/ naming $t"
   done
 }
 
 a_typed_line_registers_by_name_and_claims_every_directory_under_its_project() {
   fakews
-  eq "$(jq -r .workspace $BOOKDIR/line.json 2>&1)" fake 'the line names its type'
-  eq "$(kw $WS/src/A line add . --workspace fake 2>&1)" ws 'naming the type from inside a repo finds the same line'
+  eq "$(jq -r .multi_repo $BOOKDIR/line.json 2>&1)" fake 'the line names its type'
+  eq "$(kw $WS/src/A line add . --multi-repo fake 2>&1)" ws 'naming the type from inside a repo finds the same line'
   wsorder A; wswt A
   eq "$(kw $WS order list 2>&1 | cut -f2)" A 'the project root, which is no git checkout, belongs to the line'
   eq "$(kw $WS/worktrees/A/src/B order list 2>&1 | cut -f2)" A 'so does a worktree of a repo under it'
 }
 
-workspace_prints_the_type_doc_and_hands_any_verb_to_the_type_with_the_order() {
+repos_prints_the_type_doc_and_hands_any_verb_to_the_type_with_the_order() {
   fakews; wsorder A
-  eq "$(kw $WS workspace 2>&1)" $SB/types/fake/fake.md 'the type doc'
-  eq "$(kw $WS workspace echo A x 'y z' 2>&1)" "[$WS][$BOOKDIR/orders/A.json][x][y z]" 'the verb, the project, the order file, then the rest, each its own argument'
-  eq "$(kw $WS workspace path A 2>&1)" $WS/worktrees/A 'path names the order'"'"'s own worktree by its key'
-  eq "$(kw $WS workspace path A verify-A 2>&1)" $WS/worktrees/verify-A 'or the worktree named'
+  eq "$(kw $WS repos 2>&1)" $SB/types/fake/fake.md 'the type doc'
+  eq "$(kw $WS repos echo A x 'y z' 2>&1)" "[$WS][$BOOKDIR/orders/A.json][x][y z]" 'the verb, the project, the order file, then the rest, each its own argument'
+  eq "$(kw $WS repos path A 2>&1)" $WS/worktrees/A 'path names the order'"'"'s own worktree by its key'
+  eq "$(kw $WS repos path A verify-A 2>&1)" $WS/worktrees/verify-A 'or the worktree named'
 }
 
 order_base_refuses_on_a_typed_line() {
@@ -1726,15 +1718,15 @@ a_typed_orders_approval_takes_head_and_refuses_a_commit_of_one_repo() {
 
 a_line_is_refused_inside_another_lines_project_and_over_one() {
   fakews
-  mkdir -p $CASE/Qteam/src $CASE/Qnew/src; touch $CASE/Qteam/.fakeworkspace $CASE/Qnew/.fakeworkspace
+  mkdir -p $CASE/Qteam/src $CASE/Qnew/src; touch $CASE/Qteam/.fakemultirepo $CASE/Qnew/.fakemultirepo
   git clone -q $CASE/origin.git $CASE/Qteam/src/Pkg 2>/dev/null; git clone -q $CASE/origin.git $CASE/Qnew/src/Qlone 2>/dev/null
-  kw $CASE/Qteam line add $CASE/Qteam --workspace fake > /dev/null 2>&1
+  kw $CASE/Qteam line add $CASE/Qteam --multi-repo fake > /dev/null 2>&1
   local inner=$CASE/Qteam/src/Pkg
   OUT=$(kw $inner line add $inner 2>&1); RC=$?
   eq $RC 1 'a line with no type inside a typed line'"'"'s project'
   has "${OUT//$inner}" Qteam 'names the typed line'
   kw $CASE/Qnew/src/Qlone line add $CASE/Qnew/src/Qlone > /dev/null 2>&1
-  OUT=$(kw $CASE/Qnew line add $CASE/Qnew --workspace fake 2>&1); RC=$?
+  OUT=$(kw $CASE/Qnew line add $CASE/Qnew --multi-repo fake 2>&1); RC=$?
   eq $RC 1 'a typed line over another line'"'"'s project'
   has "$OUT" Qlone 'names the line inside it'
   eq "$(ls $KITCHEN_BOOK)" $'Qlone\nQteam\nws' 'neither refused line is registered'
@@ -1791,13 +1783,11 @@ a_typed_orders_gate_protocol_runs_over_every_repo_against_its_own_base() {
   eq "$(kw $WS sample A 2>&1)" rebase "B's base moved under a file B changed"
 }
 
-a_rule_path_in_a_repo_waits_for_the_user_unless_the_station_names_it() {
-  fakews; wsorder A 'station=["B/secrets/"]'; wswt A
+a_rule_path_in_a_repo_waits_for_the_user() {
+  fakews; wsorder A; wswt A
   wscommit A B secrets/key.txt x; wscommit A A src/a.txt two
   kw $WS order gated A > /dev/null 2>&1; kw $WS order verdict A PASS notes > /dev/null 2>&1
-  eq "$(kw $WS sample A 2>&1)" no 'the station names it'
-  kw $WS order set A 'station=["A/"]' > /dev/null 2>&1
-  eq "$(kw $WS sample A 2>&1)" review 'outside the station it waits'
+  eq "$(kw $WS sample A 2>&1)" review 'it waits'
   has "$(ord A review_why)" 'B: project rule: secrets/key.txt' 'the reason names the repo'
 }
 
@@ -1939,14 +1929,14 @@ tick_dry_run_prints_the_pass_and_changes_nothing() {
 }
 
 no_tool_outside_the_sandbox_was_called() {
-  eq "$([[ -f $FORBIDDEN_LOG ]] && <$FORBIDDEN_LOG)" '' 'calls to claude, jira, bb, curl, or a workspace type'"'"'s tool outside its own cases'
+  eq "$([[ -f $FORBIDDEN_LOG ]] && <$FORBIDDEN_LOG)" '' 'calls to claude, jira, bb, curl, or a multi-repo type'"'"'s tool outside its own cases'
 }
 
 # --- runner -----------------------------------------------------------------------
 
 CASES=( ${(f)"$(sed -n '/^# --- claims/,/^# --- runner/s/^\([a-z_0-9]*\)() {.*/\1/p' $0)"} )
-# a workspace type's own cases go before the last case, which checks that the whole run reached no tool outside the sandbox
-for x in ${HERE:h:h}/workspaces/*/tests/cases.zsh(N); do source $x; CASES[-1,-2]=( ${(f)"$(sed -n '/^# --- cases/,$s/^\([a-z_0-9]*\)() {.*/\1/p' $x)"} ); done
+# a multi-repo type's own cases go before the last case, which checks that the whole run reached no tool outside the sandbox
+for x in ${HERE:h:h}/multi-repo/*/tests/cases.zsh(N); do source $x; CASES[-1,-2]=( ${(f)"$(sed -n '/^# --- cases/,$s/^\([a-z_0-9]*\)() {.*/\1/p' $x)"} ); done
 (( $# )) && CASES=( "$@" )
 
 run_case() {

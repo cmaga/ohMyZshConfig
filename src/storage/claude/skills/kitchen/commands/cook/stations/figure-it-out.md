@@ -6,7 +6,7 @@ When the task matches no recipe, design one. The deliverable before any code is 
 
 ## Start
 
-Open the task list. Its first item is to read the Principles section of [SKILL.md](../../../SKILL.md#principles). Then add the phases below as tasks.
+Read the Principles section of Principles in SKILL.md first.
 
 ## Phase A: Frame
 
@@ -24,10 +24,10 @@ Decompose into atomic, independently-landable units. Sequence riskiest-unknown-f
 
 - Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
 - For one-way-door design decisions, run the [architect](architect.md) station (it runs [arena](arena.md)). Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (the [laziness protocol](../../../dependencies/principles/laziness-protocol.md)).
-- Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (the [separate before serializing shared state](../../../dependencies/principles/separate-before-serializing-shared-state.md) principle). Don't over-fan. Give each agent the role its job needs ([SKILL.md](../../../SKILL.md#subagents)).
+- Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (the [separate before serializing shared state](../../../dependencies/principles/separate-before-serializing-shared-state.md) principle). Don't over-fan. Give each agent the role its job needs (Subagents in SKILL.md).
 - Write the designed phase list down. That list is what the human reviews.
 
-Then execute the design. Add its steps to the task list as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
+Then execute the design. Run each of its steps under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
 
 ## Phase C: Run the loop
 

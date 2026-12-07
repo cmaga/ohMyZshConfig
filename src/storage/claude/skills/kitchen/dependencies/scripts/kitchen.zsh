@@ -21,7 +21,7 @@
 #   kitchen overrides                        this project's orders that carry a mode_override, oldest first
 #   kitchen share                            how many of this project's orders made ready in the last 14 days are co-write
 #   kitchen calls                            how many calls the user made at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
-#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, each repo of a workspace line in its own
+#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, each repo of a multi-repo project in its own
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
@@ -36,7 +36,7 @@
 #   kitchen order verify KEY                 hand the PR to the scheduler for a verdict from a session that did not write it
 #   kitchen order verdict KEY WORD NOTES [REASON...]  record PASS, PASS+NOTES, or FAIL for the change checked out here; each REASON is a Questions that hold a PR question that holds
 #   kitchen order gated KEY                  record the change the quality gate passed; run in the order's worktree
-#   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; on a workspace line COMMIT is HEAD
+#   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; in a multi-repo project COMMIT is HEAD
 #   kitchen order close KEY                  mark the order done, and move its ticket with the merged moment once no other order on the ticket is open
 #   kitchen order list [STATUS]              this project's orders, or those with that status
 #   kitchen order transcript KEY [--conversation]  path of the order's last session transcript; --conversation prints only what the user and the session said
@@ -45,8 +45,8 @@
 #   kitchen classes [TASTER]                 catch classes this project has seen
 #   kitchen promoted CLASS TICKET|-          record what answers a due promotion; - leaves it until its next catch
 #   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, or no
-#   kitchen line add PATH [--workspace TYPE] | list | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
-#   kitchen workspace [VERB KEY [ARG...]]    the path of the line's workspace type doc, or its VERB run for the order KEY; path KEY [NAME] is where worktree NAME, the order's own by default, lives
+#   kitchen line add PATH [--multi-repo TYPE] | list | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
+#   kitchen repos [VERB KEY [ARG...]]        the path of the line's multi-repo type doc, or its VERB run for the order KEY; path KEY [NAME] is where worktree NAME, the order's own by default, lives
 #   kitchen each KEY [--changed] -- CMD...   run CMD from the top of each repo the order works in, $BASE in it that repo's base; --changed skips a repo with no commit past its base
 #   kitchen house [PATH]                     whether the project is set up: its project rules hold the review and docs sections
 #   kitchen rules [PATH]                     print the project rules: the base branch's copy when it holds one, else the main checkout's file
@@ -62,7 +62,7 @@ BOOK="${KITCHEN_BOOK:-$HOME/.claude-artifacts/workflows/kitchen}"
 ALIASES="${KITCHEN_ALIASES:-${ZSH:-$HOME/.oh-my-zsh}/custom/aliases.zsh}"
 VAULT_GIT="$HOME/.claude/skills/capture-documentation/scripts/vault-git.sh"
 TICKET="$HOME/.claude/skills/ticket-provider/dependencies/scripts/ticket.zsh"
-WS_DIR="${KITCHEN_WORKSPACES:-${0:A:h:h:h}/workspaces}"
+WS_DIR="${KITCHEN_MULTI_REPO:-${0:A:h:h:h}/multi-repo}"
 MAX_RETRIES=3
 LIMIT_WAIT=1800
 KILL_AFTER=300
@@ -78,7 +78,7 @@ REVIEW_SECTIONS=('### Critical paths' '### Questions that hold a PR' '### Docs')
 SKIP_LINES='(eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|#[[:space:]]*type:[[:space:]]*ignore|#[[:space:]]*noqa|nolint|pragma: no cover|\.skip\(|(^|[^[:alnum:]_])x(it|describe)\(|@pytest\.mark\.(skip|xfail)|@Disabled|@Ignore|t\.Skip\()'
 
 # Fields stored as JSON; every other field is a string.
-typeset -A JSON_FIELDS=(earned 1 after 1 review 1 filed 1 retries 1 retry_after 1 pid 1 followed 1 station 1 done_when 1 steps 1 decisions 1 started 1 handled 1 handed 1 verify 1 verify_fails 1 verified_at 1 touched 1 stop_at 1 packages 1)
+typeset -A JSON_FIELDS=(earned 1 after 1 review 1 filed 1 retries 1 retry_after 1 pid 1 followed 1 done_when 1 steps 1 decisions 1 started 1 handled 1 handed 1 verify 1 verify_fails 1 verified_at 1 touched 1 stop_at 1 packages 1)
 
 die() { print -u2 -- "kitchen: $*"; exit 1; }
 # Microseconds, so the catch-up can tell an event after the last look from one in the same second.
@@ -128,15 +128,15 @@ jq_write() { # FILE FILTER [jq args...]: rewrite a JSON file atomically
 }
 
 ws_type() {
-  jq -r '.workspace // ""' $1/line.json
+  jq -r '.multi_repo // .workspace // ""' $1/line.json
 }
 
-ws_file() { # TYPE EXT: the path of the workspace type's file with that extension; dies when the type is not installed
-  [[ $1 == [A-Za-z0-9_-]## && -f $WS_DIR/$1/$1.$2 ]] || die "workspace type [$1] is not installed: no $WS_DIR/$1/$1.$2"
+ws_file() { # TYPE EXT: the path of the multi-repo type's file with that extension; dies when the type is not installed
+  [[ $1 == [A-Za-z0-9_-]## && -f $WS_DIR/$1/$1.$2 ]] || die "multi-repo type [$1] is not installed: no $WS_DIR/$1/$1.$2"
   print -- $WS_DIR/$1/$1.$2
 }
 
-ws_run() { # LINE-DIR VERB [ARG...]: the line's workspace type runs VERB for the line's project
+ws_run() { # LINE-DIR VERB [ARG...]: the line's multi-repo type runs VERB for the line's project
   local s; s=$(ws_file "$(ws_type $1)" zsh) || exit 1
   zsh $s $2 $(jq -r .project $1/line.json) "${@:3}"
 }
@@ -160,10 +160,10 @@ base_of() { # PROJECT: its base branch, from its git-provider config, else the h
   print -- ${b:-main}
 }
 
-project_root() { # [DIR]: the project DIR lies in, the current directory by default: its workspace line's, else the main checkout of its repo, even from a worktree
+project_root() { # [DIR]: the project DIR lies in, the current directory by default: its multi-repo project's, else the main checkout of its repo, even from a worktree
   local d=${${1:-$PWD}:A} common p
   local -a lines=( $BOOK/*/line.json(N) )
-  (( $#lines )) && for p in ${(f)"$(jq -r 'select((.workspace // "") != "") | .project' $lines)"}; do
+  (( $#lines )) && for p in ${(f)"$(jq -r 'select((.multi_repo // .workspace // "") != "") | .project' $lines)"}; do
     [[ $d/ == "$p"/* ]] && { print -- $p; return; }
   done
   common=$(git -C $d rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not in a git checkout"
@@ -226,7 +226,7 @@ house_cmd() { # [PATH]: exits 0 when the project is set up; else says what keeps
 
 order_base() { # ORDER-FILE: the order's own base, else its project's
   local b=$(jq -r '.base // empty' $1)
-  [[ -z $b && -n $(ws_type ${1:h:h}) ]] && die "a workspace line has a base per package: kitchen.zsh workspace bases ${1:t:r}"
+  [[ -z $b && -n $(ws_type ${1:h:h}) ]] && die "a multi-repo project has a base per package: kitchen.zsh repos bases ${1:t:r}"
   [[ -n $b ]] && print -- $b || base_of $(jq -r .project ${1:h:h}/line.json)
 }
 
@@ -292,6 +292,11 @@ order_set() { # KEY field=value...
   shift
   local -a args=()
   local filter='.updated = $t | .touched = $e' kv field i=0 recipe=$(jq -r '.recipe // ""' $f) recipe_given= mode_given=
+  # the session that writes the order records itself, and the one before it becomes the last session, whose transcript the next one reads
+  if [[ -n ${CLAUDE_CODE_SESSION_ID:-} ]]; then
+    filter+=' | if (.session // "") != $s then (if (.session // "") != "" then .last_session = .session else . end) | .session = $s else . end'
+    args+=(--arg s $CLAUDE_CODE_SESSION_ID)
+  fi
   for kv in "$@"; do
     [[ $kv == recipe=* ]] && recipe=${kv#recipe=} recipe_given=1
     [[ $kv == mode=* ]] && mode_given=1
@@ -323,9 +328,10 @@ order_new() { # SLUG KEY [field=value...]
   [[ -n $recipe && -z $mode_given ]] && check_mode $BOOK/$slug co-write $recipe
   for kv in "$@"; do check_kv $BOOK/$slug $kv $recipe; done
   mkdir -p $BOOK/$slug/orders
-  jq -n --arg k $key --arg t "$(now_iso)" \
+  jq -n --arg k $key --arg t "$(now_iso)" --arg s "${CLAUDE_CODE_SESSION_ID:-}" \
     '{key:$k, status:"new", mode:"co-write", recipe:null, review:false,
-      retries:0, retry_after:0, pid:0, phase:null, station:[], done_when:[], decisions:[], created:$t, updated:$t}' \
+      retries:0, retry_after:0, pid:0, phase:null, done_when:[], decisions:[], created:$t, updated:$t}
+      + (if $s == "" then {} else {session: $s} end)' \
     > $BOOK/$slug/orders/$key.json
   (( $# )) && order_set $key "$@"
   return 0
@@ -352,7 +358,7 @@ decide() { # KEY DECISION EVIDENCE [--chef kept|changed]: a call made without th
     [[ ${5:-} == (kept|changed) ]] || die "--chef takes kept or changed"
     took=$5
   fi
-  jq_write $f '.decisions = ((.decisions // []) + [{at: $t, what: $d, evidence: $e} + (if $took == "" then {} else {by: "chef", took: $took} end)]) | .updated = $t' \
+  jq_write $f '.decisions = ((.decisions // []) + [{what: $d, evidence: $e} + (if $took == "" then {} else {by: "chef", took: $took} end)]) | .updated = $t' \
     --arg t "$(now_iso)" --arg d "$d" --arg e "$e" --arg took "$took"
 }
 
@@ -417,15 +423,15 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
 
 close_order() { # KEY: mark the order done, and move its ticket (catering's epic) with the merged moment once no other order on the ticket is open
   local f; f=$(need_order $1) || exit 1
-  # a catering order that was its own deployment goes back to its wrap-up, which needs the documents in its worktree
+  # a catering order that was its own deployment goes back to its polish, which needs the documents in its worktree
   if [[ $(jq -r '.catering // ""' $f) == $1 && $(jq -r .recipe $f) != catering ]]; then
     # its deployment's merge counts in the deployment's mode, as each deployment of a larger plan does
     local mode=$(jq -r '.mode // "co-write"' $f) earned_as=
     [[ -z $(lock_reason ${f:h:h} $mode) ]] && earned_as=$mode
-    order_set $1 recipe=catering mode=co-write stage=building status=ready pid=0 earned_as=$earned_as
-    # it then holds what a catering order holds at building, so its docs PR starts clean
-    jq_write $f 'del(.catering, .deployment, .station, .done_when, .review, .review_why, .pr, .pr_opened, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at)'
-    print -- "$1: its deployment merged; wrap it up with /kitchen cook $1"
+    order_set $1 recipe=catering mode=co-write stage=polish status=ready pid=0 earned_as=$earned_as
+    # it then holds what a catering order holds at polish, so its docs PR starts clean
+    jq_write $f 'del(.catering, .deployment, .done_when, .review, .review_why, .pr, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at)'
+    print -- "$1: its deployment merged; polish it with /kitchen cook $1"
     return 0
   fi
   local project=$(jq -r .project ${f:h:h}/line.json) ticket=$(order_ticket $f)
@@ -452,11 +458,11 @@ overrides() { # the current project's orders that carry a mode_override, oldest 
   orders_json $slug | jq -r 'map(select((.mode_override // "") != "")) | sort_by(.created)[] | "\(.key)  \(.mode_override | gsub("\\s*\n\\s*"; " "))"'
 }
 
-transcript() { # KEY [--conversation]: path of the order's last session transcript, or only what the user and the session said in it
+transcript() { # KEY [--conversation]: path of the transcript of the last session that worked the order other than this one, or only what the user and the session said in it
   [[ -z ${2:-} || $2 == --conversation ]] || die "order transcript KEY [--conversation]"
   local f; f=$(need_order $1) || exit 1
-  local sid=$(jq -r '(.last_session | select(. != "")) // .session // empty' $f)
-  [[ -n $sid && $sid != - ]] || die "$1 has no recorded session"
+  local sid=$(jq -r --arg me "${CLAUDE_CODE_SESSION_ID:-}" '[.session, .last_session] | map(select(. != null and . != "" and . != "-" and . != $me)) | .[0] // empty' $f)
+  [[ -n $sid ]] || die "$1 has no recorded session"
   local -a t=( $HOME/.claude*/projects/*/$sid.jsonl(N) )
   (( $#t )) || die "no transcript for session $sid"
   [[ -n ${2:-} ]] || { print -- $t[1]; return }
@@ -488,7 +494,7 @@ status() { # this project: what waits on the user, what is ready to start, what 
     ($4 in due) { seen[$4] = seen[$4] "\n      " $1 "  " $2 "  " $5 }
     END { for (i = 1; i <= n; i++) { c = at[i]
       print "  PROMOTE   " c "  " (due[c] == "promote" ? cnt[c] " catches" : "back after " substr(due[c], 7)) ", nothing checks it yet" seen[c] } }' $dir/due.tsv $dir/catches.tsv
-  # stage refuses a workspace line, so its REVIEW row names no stage command
+  # stage refuses a multi-repo project, so its REVIEW row names no stage command
   jq -r --arg s "$since" --arg ws "$(ws_type $dir)" '
     ( (map(select(.status == "86")) | map(.key)) as $gone | map(select(.status == "ready"))[]
       | ((.after // []) - ((.after // []) - $gone)) as $by | select($by | length > 0)
@@ -547,12 +553,13 @@ signoff() { # KEY [answer...]: bring a dropped order back
 
 # --- lines --------------------------------------------------------------------
 
-line_add() { # PATH [--workspace TYPE]: register the project PATH lies in, refusing one that nests with another line's; prints its slug
+line_add() { # PATH [--multi-repo TYPE]: register the project PATH lies in, refusing one that nests with another line's; prints its slug
   local root type= s f p
-  if [[ ${2:-} == --workspace ]]; then
+  # --workspace is the old name, for sessions that read the old skill text; delete it in January 2027
+  if [[ ${2:-} == --multi-repo || ${2:-} == --workspace ]]; then
     type=${3:?TYPE}
     s=$(ws_file $type zsh) || exit 1
-    root=$(zsh $s root ${1:?PATH}) || die "$1 is not in a $type workspace"
+    root=$(zsh $s root ${1:?PATH}) || die "$1 is not in a $type multi-repo project"
     # house_rules would read the enclosing repository's branches instead of the project's own file
     git -C $root rev-parse --git-dir >/dev/null 2>&1 && die "$root is inside a git repository"
     for f in $BOOK/*/line.json(N); do
@@ -562,7 +569,7 @@ line_add() { # PATH [--workspace TYPE]: register the project PATH lies in, refus
   else
     root=$(project_root ${1:?PATH} 2>/dev/null) || die "$1 is not a git checkout"
     for f in $BOOK/*/line.json(N); do
-      [[ -n $(ws_type ${f:h}) && $(jq -r .project $f) == $root ]] && die "$1 lies in $root, the project of workspace line ${f:h:t}, so it is never a line of its own"
+      [[ -n $(ws_type ${f:h}) && $(jq -r .project $f) == $root ]] && die "$1 lies in $root, the multi-repo project of line ${f:h:t}, so it is never a line of its own"
     done
   fi
   ( cd $root && $TICKET provider >/dev/null ) || die "no ticket-provider config for $root; run the ticket-provider skill's setup there"
@@ -577,7 +584,7 @@ line_write() {
   mkdir -p $BOOK/$slug/orders $BOOK/$slug/log
   local f=$BOOK/$slug/line.json
   [[ -f $f ]] || jq -n --arg p $project --argjson paused $2 --arg w "${3:-}" \
-    '{project:$p, max_cooking:2, followup_hours:6, paused:$paused} + (if $w == "" then {} else {workspace:$w} end)' > $f
+    '{project:$p, max_cooking:2, followup_hours:6, paused:$paused} + (if $w == "" then {} else {multi_repo:$w} end)' > $f
   print -- $slug
 }
 
@@ -602,7 +609,7 @@ line_cmd() {
   esac
 }
 
-workspace_cmd() { # [VERB KEY [ARG...]]: the path of the line's workspace type doc, or its VERB run for the order KEY
+repos_cmd() { # [VERB KEY [ARG...]]: the path of the line's multi-repo type doc, or its VERB run for the order KEY
   local dir f
   if (( $# )); then
     f=$(need_order ${2:?KEY}) || exit 1
@@ -612,13 +619,13 @@ workspace_cmd() { # [VERB KEY [ARG...]]: the path of the line's workspace type d
     dir=$BOOK/$slug
   fi
   local t=$(ws_type $dir)
-  [[ -n $t ]] || { (( $# )) && die "${dir:t} names no workspace type"; return 0; }
+  [[ -n $t ]] || { (( $# )) && die "${dir:t} names no multi-repo type"; return 0; }
   (( $# )) || { ws_file $t md; return; }
   [[ $1 == path ]] && { ws_run $dir path ${3:-${f:t:r}}; return; }
   [[ $1 == enter ]] || { ws_run $dir $1 $f "${@:3}"; return; }
   local wt; wt=$(ws_run $dir enter $f "${@:3}") || exit 1
   print -r -- $wt
-  # a session on a workspace line enters no worktree, so no hook gives a package its vault
+  # a session in a multi-repo project enters no worktree, so no hook gives a package its vault
   vault_sync_ws $dir $f $wt
 }
 
@@ -632,7 +639,7 @@ vault_sync_ws() { # LINE-DIR ORDER-FILE WORKTREE: sync each repo's vault into th
   return 0
 }
 
-each_cmd() { # KEY [--changed] -- CMD...: run CMD from the top of each repo the order works in, BASE set to that repo's base and $BASE or ${BASE} in CMD replaced by it; a line with no workspace type runs it once, its output and exit untouched; else each run is headed with its repo and the worst exit wins
+each_cmd() { # KEY [--changed] -- CMD...: run CMD from the top of each repo the order works in, BASE set to that repo's base and $BASE or ${BASE} in CMD replaced by it; a line with no multi-repo type runs it once, its output and exit untouched; else each run is headed with its repo and the worst exit wins
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local dir=${f:h:h} changed= rows row label rdir base rc worst=0
   shift
@@ -736,7 +743,7 @@ each_repo() { # ORDER-FILE FN [ARG...]: run FN BASE [ARG...] in each repo the or
   return $rc
 }
 
-change_id() { # ORDER-FILE [REF]: one id for the order's change; a lone repo's is its patch id and never fails, a workspace line's hashes every repo's and fails when one cannot be read
+change_id() { # ORDER-FILE [REF]: one id for the order's change; a lone repo's is its patch id and never fails, a multi-repo project's hashes every repo's and fails when one cannot be read
   if [[ -z $(ws_type ${1:h:h}) ]]; then
     patch_id $(order_base $1) ${2:-}
     return 0
@@ -757,15 +764,13 @@ rebase_needed() { # BASE: prints rebase when the base moved under a file this br
   if [[ -n $(comm -12 <(print -r -- $moved | sort) <(git diff --name-only $mb HEAD | sort)) ]] || print -r -- $moved | LC_ALL=C grep -qE "$CHECK_PATHS"; then print -- rebase; fi
 }
 
-risk() { # BASE STATION: why this checkout's change needs the user's eyes, one reason per line; STATION is the order's files, one per line, each matched against REPO_LABEL followed by the repo-relative path
+risk() { # BASE: why this checkout's change needs the user's eyes, one reason per line
   local files=$(git diff --name-only origin/$1...HEAD) extra rules=$(house_rules $(project_root) $1)
   extra=$(review_paths "$rules")
   {
     # a row kitchen cannot read may be the one that should hold this change, so it holds every change until fixed
     [[ -n $(house_problems "$rules" | grep -v '^lack ') ]] && print -- "project rule: a Critical paths row kitchen cannot read; kitchen.zsh house names it"
-    # a path the order's station names was weighed at intake
-    [[ -n $extra ]] && print -r -- $files | grep -E "$extra" \
-      | ST=$2 LB=${REPO_LABEL:-} awk 'BEGIN { n = split(ENVIRON["ST"], s, "\n") } { for (i = 1; i <= n; i++) if (s[i] != "" && index(ENVIRON["LB"] $0, s[i]) == 1) next; print "project rule: " $0 }'
+    [[ -n $extra ]] && print -r -- $files | grep -E "$extra" | sed 's/^/project rule: /'
     print -r -- $files | LC_ALL=C grep -E "$CHECK_PATHS" | sed 's/^/changes a check: /'
     git diff --name-only --diff-filter=D origin/$1...HEAD | grep -iE '(^|/)(tests?|specs?|__tests__)/|[._-](test|spec)\.' | sed 's/^/deletes a test: /'
     git diff -U0 origin/$1...HEAD | grep -E '^\+[^+]' | grep -E "$SKIP_LINES" | sed 's/^+[[:space:]]*/silences a check: /'
@@ -792,7 +797,7 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   else
     print -- verify; return 0
   fi
-  local -a why=( ${(f)"$(each_repo $f risk "$(jq -r '(.station // [])[]' $f)")"} )
+  local -a why=( ${(f)"$(each_repo $f risk)"} )
   local judged=$(jq -r '.verdict_review // ""' $f)
   [[ -n $judged ]] && why+=("judged: $judged")
   (( $#why )) && flag_review $1 $why
@@ -829,7 +834,7 @@ code_on_path() { # puts VS Code's code command on PATH when it is missing, from 
   die "VS Code's code command is not on PATH, and no Visual Studio Code.app is in ~/Applications or /Applications"
 }
 
-handoff() { # KEY: open the co-write order's worktree in a new VS Code window; on a workspace line, each of its repos in a window of its own
+handoff() { # KEY: open the co-write order's worktree in a new VS Code window; in a multi-repo project, each of its repos in a window of its own
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local slug; slug=$(slug_here) || exit 1
   [[ ${f:h:h:t} == $slug ]] || die "$1 is not an order of $slug"
@@ -852,7 +857,7 @@ handoff() { # KEY: open the co-write order's worktree in a new VS Code window; o
 stage() { # KEY: the catering deployment's PR as staged changes in its own review worktree, opened in VS Code
   local f; f=$(need_order ${1:?KEY}) || exit 1
   [[ -n $(jq -r '.catering // ""' $f) ]] || die "$1 is not a catering deployment"
-  [[ -z $(ws_type ${f:h:h}) ]] || die "stage does not support a workspace line"
+  [[ -z $(ws_type ${f:h:h}) ]] || die "stage does not support a multi-repo project"
   # the session reviewing it holds the order as cooking, so the recorded PR is the test
   [[ -n $(jq -r '.pr // ""' $f) ]] || die "$1 has no PR to stage"
   local key=$(jq -r .key $f) project=$(jq -r .project ${f:h:h}/line.json) base=$(order_base $f)
@@ -884,15 +889,14 @@ order_cmd() {
     base) if [[ ${2:?KEY} == - ]]; then base_of "$(git rev-parse --show-toplevel)"; else f=$(need_order $2) || exit 1; order_base $f; fi ;;
     pr) f=$(need_order ${2:?KEY}) || exit 1
         [[ $(jq -r .status $f) == 86 ]] && die "$2 was dropped"
-        local opened=$(jq -r --arg u "${3:?url}" 'if .pr == $u then (.pr_opened // "") else "" end' $f)
         local state seen=()
         state=$(pr_state $(jq -r .project ${f:h:h}/line.json) $3)
         [[ $state == *$'\t'* ]] && seen=("pr_seen=${state#*$'\t'}")
-        order_set $2 "pr=$3" status=pr-open "pr_opened=${opened:-$(today)}" handed=$EPOCHSECONDS "${seen[@]}" ;;
+        order_set $2 "pr=${3:?url}" status=pr-open handed=$EPOCHSECONDS "${seen[@]}" ;;
     gated) f=$(need_order ${2:?KEY}) || exit 1; id=$(change_id $f) || exit 1
         order_set $2 "gated=$id" "gated_head=$(each_repo $f head_sha)" "gated_base=$(each_repo $f merge_base_sha)" ;;
     approve) f=$(need_order ${2:?KEY}) || exit 1
-        [[ ${3:?commit} == HEAD || -z $(ws_type ${f:h:h}) ]] || die "a workspace line approves only HEAD, each repo's current head: kitchen.zsh order approve $2 HEAD"
+        [[ ${3:?commit} == HEAD || -z $(ws_type ${f:h:h}) ]] || die "a multi-repo project approves only HEAD, each repo's current head: kitchen.zsh order approve $2 HEAD"
         id=$(change_id $f $3) || exit 1
         order_set $2 "approved=$id" ;;
     verify) f=$(need_order ${2:?KEY}) || exit 1
@@ -958,7 +962,7 @@ wt_dir() {
   if [[ -n $(ws_type $1) ]]; then ws_run $1 path $2; else print -- $(jq -r .project $1/line.json)/.claude/worktrees/$2; fi
 }
 
-land_ws() { # LINE-DIR KEY MERGED DRY: a workspace line's closed order: each repo's worktree lands as a lone repo's does, then the type removes what is left
+land_ws() { # LINE-DIR KEY MERGED DRY: a multi-repo project's closed order: each repo's worktree lands as a lone repo's does, then the type removes what is left
   local dir=$1 key=$2 merged=$3 dry=$4 rows= row label wt base common kept= wd=$(wt_dir $1 $2) vd=$(wt_dir $1 verify-$2)
   if [[ -d $wd ]] && ! rows=$(ws_run $dir repos $dir/orders/$key.json $wd); then print -- "  kept $key: its repos could not be listed"; kept=1; fi
   for row in ${(f)rows}; do
@@ -1254,7 +1258,7 @@ finish() { # SLUG KEY: the PR merged; close the order and clear its worktrees
   local key epic st
   local f=$(need_order $2) project=$(jq -r .project $BOOK/$1/line.json)
   IFS=$'\x1f' read -r key epic st <<< "$(jq -r '[.key, (.epic // .key), .status] | join("\u001f")' $f)"
-  [[ $st == done ]] || { notice $BOOK/$1 "$2's deployment merged; wrap it up with /kitchen cook $2"; log "$1: $2 merged and waits for its wrap-up"; return 0; }
+  [[ $st == done ]] || { notice $BOOK/$1 "$2's deployment merged; polish it with /kitchen cook $2"; log "$1: $2 merged and waits for its polish"; return 0; }
   land_order $project $BOOK/$1 $key $epic $st "" >/dev/null
   log "$1: $2 merged and closed"
 }
@@ -1287,22 +1291,17 @@ follow_prs() { # SLUG DRY: close merged PRs; wake the order's session when a PR 
   done
 }
 
-cook_next() { # SLUG DRY: start ready auto orders whose files are free, up to max_cooking
+cook_next() { # SLUG DRY: start ready auto orders, oldest first, up to max_cooking
   local slug=$1 dry=$2 dir=$BOOK/$1 book=$(orders_json $1) key
   local max=$(jq -r .max_cooking $dir/line.json)
   local busy=$(jq -r 'map(select(.pid > 0)) | length' <<< $book)
   (( busy < max )) || return 0
-  # a catering order is wrapped up by the user, a skeleton is worked with them, and an order held for their calls waits on their answer, so none starts here; an order
-  # waits until every order in its after list is done; each pick claims its files for the next
+  # a catering order is polished with the user, a skeleton is worked with them, and an order held for their calls waits on their answer, so none starts here; an order
+  # waits until every order in its after list is done
   for key in ${(f)"$(jq -r --argjson now $EPOCHSECONDS --argjson free $(( max - busy )) '
-    def overlaps($a; $b): ($a | startswith($b)) or ($b | startswith($a));
     (map(select(.status == "done")) | map(.key)) as $done
-    | reduce (map(select(.status == "ready" and .mode == "auto" and (.recipe != "catering" and .stage != "skeleton" and .stage != "calls") and .retry_after <= $now
-        and (((.after // []) - $done) | length) == 0)) | sort_by(.created))[] as $o
-      ({hot: (map(select(.status == "cooking")) | map(.station[]?)), keys: []};
-       if (.keys | length) < $free and ([.hot[] as $h | $o.station[]? as $s | overlaps($h; $s)] | any | not)
-       then .hot += [$o.station[]?] | .keys += [$o.key] else . end)
-    | .keys[]' <<< $book)"}; do
+    | map(select(.status == "ready" and .mode == "auto" and (.recipe != "catering" and .stage != "skeleton" and .stage != "calls") and .retry_after <= $now
+        and (((.after // []) - $done) | length) == 0)) | sort_by(.created) | .[:$free][] | .key' <<< $book)"}; do
     fire $slug $key cook cooking "$dry"
   done
 }
@@ -1362,7 +1361,8 @@ case ${1:-status} in
   rules) shift; house_rules "${1:-$(project_root)}" ;;
   prune) shift; prune "$@" ;;
   tick) shift; tick "$@" ;;
-  workspace) shift; workspace_cmd "$@" ;;
+  # workspace is the old name of repos, kept for sessions that read the old skill text; delete it in January 2027
+  repos|workspace) shift; repos_cmd "$@" ;;
   each) shift; each_cmd "$@" ;;
   help) sed -n '/^# Usage:/,/^$/p' $0 ;;
   *) sed -n '/^# Usage:/,/^$/p' $0; exit 1 ;;

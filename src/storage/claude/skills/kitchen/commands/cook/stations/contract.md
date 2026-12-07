@@ -4,7 +4,7 @@ Write the tests before the code is handed off, as a contract between the session
 
 ## Who writes it
 
-A `worker-agent` on the contract role ([SKILL.md](../../../SKILL.md#subagents)), never the agent that will write the code. Brief it with this file's path, the intent, the done-when, the scope, the recipe, the order's mode, and for a bug fix the planned fix. Existing tests the change makes wrong are its to update, in the contract commit. In each test file it touches, it judges every test against the test behavior principle and reports each that fails, with its reason; it removes the ones you agree in a correction on this branch, even those outside the order's scope.
+A `worker-agent` on the contract role (Subagents in SKILL.md), never the agent that will write the code. Brief it with this file's path, the intent, the done-when, the scope, the recipe, the order's mode, and for a bug fix the planned fix. Existing tests the change makes wrong are its to update, in the contract commit. In each test file it touches, it judges every test against the test behavior principle and reports each that fails, with its reason; it removes the ones you agree in a correction on this branch, even those outside the order's scope.
 
 ## What the tests answer to
 

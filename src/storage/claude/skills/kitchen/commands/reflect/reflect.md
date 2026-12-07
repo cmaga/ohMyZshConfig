@@ -16,7 +16,7 @@ That covers sessions (`<session>.jsonl`) and their subagents (`<session>/subagen
 
 ## 2. Spawn three reviewers in parallel
 
-One message, three `Agent` calls. Each takes its role from [SKILL.md](../../SKILL.md#subagents), and none edits files. Reviewers look up the tickets, chat threads, and traces the transcript references, so give them a `general-purpose` agent, never `Explore`. For the Tooling reviewer, the other family role means its fallback, a `general-purpose` agent on a Claude model other than this session's, since `deepseek-flash-agent` has no chat or ticket MCP tools.
+One message, three `Agent` calls. Each takes its role from Subagents in SKILL.md, and none edits files. Reviewers look up the tickets, chat threads, and traces the transcript references, so give them a `general-purpose` agent, never `Explore`. For the Tooling reviewer, the other family role means its fallback, a `general-purpose` agent on a Claude model other than this session's, since `deepseek-flash-agent` has no chat or ticket MCP tools.
 
 | Lens | Role | Prompt template |
 |---|---|---|
@@ -36,7 +36,7 @@ Move any Accepted item that a lint rule, script, metadata flag, or runtime check
 
 ## 5. Route
 
-Present the synthesizer's full Accepted / Rejected / Backlog output. Fix each kitchen row that names something broken first, per [Defects and lessons](../../SKILL.md#defects-and-lessons), picked or not. Then let the user pick the other kitchen rows to fix now. Make each picked edit with the `claude-feature-authoring` skill in `~/dev/personal/ohMyZshConfig`, only under `src/storage/claude/`, and leave it uncommitted and undeployed for the user's review; then mark the lessons it addresses per the memory-use rule. Route every remaining Accepted and Backlog row per Defects and lessons, a row about another skill per the memory-use rule, and a `new skill` row as a `project` memory per the memory-use rule.
+Present the synthesizer's full Accepted / Rejected / Backlog output. Fix each kitchen row that names something broken first, per Defects and lessons, picked or not. Then let the user pick the other kitchen rows to fix now. Make each picked edit with the `claude-feature-authoring` skill in `~/dev/personal/ohMyZshConfig`, only under `src/storage/claude/`, and leave it uncommitted and undeployed for the user's review; then mark the lessons it addresses per the memory-use rule. Route every remaining Accepted and Backlog row per Defects and lessons, a row about another skill per the memory-use rule, and a `new skill` row as a `project` memory per the memory-use rule.
 
 ## 6. Summarize for the user
 

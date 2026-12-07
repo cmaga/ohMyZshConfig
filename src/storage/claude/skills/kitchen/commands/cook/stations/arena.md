@@ -2,15 +2,13 @@
 
 Spawn N parallel candidates at the same task, pick a base, and graft the strongest parts of the losers into it. Use for "arena this", "throw it in the arena", or when one attempt at a non-trivial artifact would lock in the wrong shape.
 
-Open the task list with one entry per phase (Frame, Fan out, Cross-judge, Pick, Graft, Verify) before launching anything.
-
 ## Phase A: Frame
 
 Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick the runners. By default there are two, one on the judgment role and one on the other family role ([SKILL.md](../../../SKILL.md#subagents)); the caller can name others. The Claude models (opus, sonnet, haiku, fable) are one family, and `deepseek-flash-agent` is the other. A seat that cannot start runs on its role's fallback, and you say so. If dropped seats leave fewer than two runners, add runners until there are two, or one when the caller named one. Run each added runner on a remaining runner's model, or on the session model when none remain, and say so. Spawn more runners when the arena covers multiple design directions. Use the same model N times when the work is generation-bound rather than judgment-sensitive.
+3. Pick the runners. By default there are two, one on the judgment role and one on the other family role (Subagents in SKILL.md); the caller can name others. The Claude models (opus, sonnet, haiku, fable) are one family, and `deepseek-flash-agent` is the other. A seat that cannot start runs on its role's fallback, and you say so. If dropped seats leave fewer than two runners, add runners until there are two, or one when the caller named one. Run each added runner on a remaining runner's model, or on the session model when none remain, and say so. Spawn more runners when the arena covers multiple design directions. Use the same model N times when the work is generation-bound rather than judgment-sensitive.
 4. Give each candidate its own output location (`isolation: "worktree"` where the candidate writes into the repo, otherwise `arena-<slug>/candidate-<n>/` in the session's scratchpad directory), per the [separate before serializing shared state](../../../dependencies/principles/separate-before-serializing-shared-state.md) principle.
 
 ## Phase B: Fan out

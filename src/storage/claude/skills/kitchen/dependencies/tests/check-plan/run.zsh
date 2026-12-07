@@ -12,24 +12,28 @@ check() {
 }
 
 for plan in plan.md fixtures/remove-first.md; do
-	out="$(node "$script" "$here/$plan" "$here/spec.md" 2>&1)"
+	out="$(node "$script" "$here/$plan" "$here/hld.md" 2>&1)"
 	rc=$?
 	[[ $rc -eq 0 && -z "$out" ]] || check "passing pair $plan: rc=$rc output=$out"
 done
 
-# plan | spec | message the check must print
+# plan | high level design | message the check must print
 cases=(
-	"fixtures/rule1-no-proof.md|spec.md|Deployment 2 lacks a \"- **Proof:**\" line"
-	"fixtures/rule2-skeleton-name.md|spec.md|Deployment 1 Phase 1 is neither a Remove phase nor the Skeleton"
-	"fixtures/rule2-remove-then-setup.md|spec.md|Deployment 2 Phase 2 is neither a Remove phase nor the Skeleton"
-	"fixtures/rule3-no-work.md|spec.md|D1.P2.T2 lacks a \"- **Work:**\" line"
-	"fixtures/rule4-same-phase.md|spec.md|D1.P2.T2 depends on D1.P2.T1, in its own phase or a later one"
-	"fixtures/rule5-shared-dir.md|spec.md|D1.P2.T1 and D1.P2.T2 share a file in one phase"
-	"fixtures/rule6-producer-consumer.md|spec.md|D1.P2.T1 produces DEC-1, which D1.P2.T2 consumes in the same phase"
-	"fixtures/rule7-no-fan-out.md|spec.md|Deployment 1 Phase 2 holds 2 tasks and has no \"- **Fan-out:**\" line"
-	"fixtures/rule8-unlisted-dec.md|spec.md|D1.P2.T2 cites DEC-9, which is not listed under Decisions"
-	"fixtures/rule9-unknown-table-task.md|spec.md|row names task \"D9.P1.T1\", which does not exist"
-	"plan.md|fixtures/rule10-spec.md|spec id FR-2 is missing from the Coverage table"
+	"fixtures/rule1-no-proof.md|hld.md|Deployment 2 lacks a \"- **Proof:**\" line"
+	"fixtures/rule2-skeleton-name.md|hld.md|Deployment 1 Phase 1 is neither a Remove phase nor the Skeleton"
+	"fixtures/rule2-remove-then-setup.md|hld.md|Deployment 2 Phase 2 is neither a Remove phase nor the Skeleton"
+	"fixtures/rule3-no-work.md|hld.md|D1.P2.T2 lacks a \"- **Work:**\" line"
+	"fixtures/rule4-same-phase.md|hld.md|D1.P2.T2 depends on D1.P2.T1, in its own phase or a later one"
+	"fixtures/rule5-shared-dir.md|hld.md|D1.P2.T1 and D1.P2.T2 share a file in one phase"
+	"fixtures/rule8-unlisted-dec.md|hld.md|D1.P2.T2 cites DEC-9, which is not listed under Decisions"
+	"fixtures/rule9-unknown-table-task.md|hld.md|row names task \"D9.P1.T1\", which does not exist"
+	"plan.md|fixtures/rule10-hld.md|FR-2 is missing from the Coverage table"
+	"fixtures/rule11-late-task.md|hld.md|D1.P3.T1 belongs in Phase 2, the first after every task it depends on"
+	"fixtures/rule12-unknown-proves.md|hld.md|C-1.T1 proves C-1.9, which no component lists"
+	"fixtures/rule13-component-not-covered.md|hld.md|C-2.T1 is missing from the Coverage table"
+	"fixtures/rule14-task-number.md|hld.md|D1.P2.T3 is task 2 of its phase"
+	"fixtures/rule15-no-component.md|hld.md|D1.P2.T1 lacks a \"- **Component:**\" line"
+	"fixtures/rule16-unknown-component.md|hld.md|D1.P2.T1 names component C-9, which is not under Components"
 )
 for entry in $cases; do
 	parts=("${(@s:|:)entry}")

@@ -41,14 +41,14 @@ The scheduler judges a session by its side effects: an order update or a commit 
 
 ## Projects of several repos
 
-A project can be a directory that holds several git repositories and is in no repository itself. Its line names a workspace type (`workspace` in `line.json`, set by `kitchen.zsh line add <path> --workspace <type>`), one of the directories under `workspaces/`, and is a workspace line. The type's script makes an order's worktree and knows each repo's base. Its doc, whose path `kitchen.zsh workspace` prints on a workspace line and nothing on any other, has three sections the steps point to: Repos (how a repo gets into the project), Bases (how intake picks each repo's base, and any field the order carries besides), and Gate (how the Gate runs across an order). Each file of this skill says at the step what else changes on a workspace line. Everywhere, these hold:
+A project can be a directory that holds several git repositories and is in no repository itself. Its line names a multi-repo type (`multi_repo` in `line.json`, set by `kitchen.zsh line add <path> --multi-repo <type>`), one of the directories under `multi-repo/`, and is a multi-repo project. The type's script makes an order's worktree and knows each repo's base. Its doc, whose path `kitchen.zsh repos` prints in a multi-repo project and nothing in any other, has three sections the steps point to: Repos (how a repo gets into the project), Bases (how intake picks each repo's base, and any field the order carries besides), and Gate (how the Gate runs across an order). Each file of this skill says at the step what else changes in a multi-repo project. Everywhere, these hold:
 
 - **The root.** The project rules, the tracker config (`.claude/ticket-provider/`), and one verify skill per repo (`.claude/skills/verify-<repo>/`) sit at the project root, in no repository, so no branch changes them and `kitchen.zsh rules` reads the one file. The project's own checkout of each repo (the type's doc says where it sits) is shared by every order: read it, and never edit, build in, or switch branches in it.
-- **The order** lists each repo it changes with its base in `packages`, a JSON object `{"<repo>": "<base>"}`, and its `station` entries read `<repo>/<path>`, a whole repo as `<repo>/`. There is no single base: `kitchen.zsh order base` refuses, and `kitchen.zsh workspace bases <KEY>` lists them.
-- **The worktree.** `kitchen.zsh workspace enter <KEY> [NAME]` makes worktree `NAME` (`<KEY>` by default) match the order, creating or repairing it, and prints its path. `kitchen.zsh workspace path <KEY> [NAME]` prints where it lives, and `kitchen.zsh workspace check <KEY>` prints each repo's base, upstream, commits ahead, and dirty files, exiting 1 when one cannot go into a PR. `EnterWorktree` and `ExitWorktree` handle one repository, so never use them: work by absolute path, and `cd` into a repo in each command.
+- **The order** lists each repo it changes with its base in `packages`, a JSON object `{"<repo>": "<base>"}`. There is no single base: `kitchen.zsh order base` refuses, and `kitchen.zsh repos bases <KEY>` lists them.
+- **The worktree.** `kitchen.zsh repos enter <KEY> [NAME]` makes worktree `NAME` (`<KEY>` by default) match the order, creating or repairing it, and prints its path. `kitchen.zsh repos path <KEY> [NAME]` prints where it lives, and `kitchen.zsh repos check <KEY>` prints each repo's base, upstream, commits ahead, and dirty files, exiting 1 when one cannot go into a PR. `EnterWorktree` and `ExitWorktree` handle one repository, so never use them: work by absolute path, and `cd` into a repo in each command.
 - **Each repo.** Every git step these files give for one repository runs in each repo of the order that has commits, against that repo's own base. `kitchen.zsh each <KEY> [--changed] -- <command>` runs a command once in each repo of the worktree the current directory lies in, else of the order's own, from the repo's directory with `$BASE` its base; write `\$BASE` so each run expands it. A commit, a finding, and a PR section each name their repo.
 - **Subagents** dispatch without `isolation`, which needs one repository. Brief each with the one repo directory it may change; two that run at once never write the same repo.
-- **Not on a workspace line**: `kitchen.zsh stage`, so the user reviews a catering deployment on its host, and `/kitchen taste` outside an order, since `kitchen.zsh each` needs an order's repos and bases.
+- **Not in a multi-repo project**: `kitchen.zsh stage`, so the user reviews a catering deployment on its host, and `/kitchen taste` outside an order, since `kitchen.zsh each` needs an order's repos and bases.
 
 ## Who is in the session
 
@@ -62,9 +62,9 @@ A goal (Claude Code's `/goal`) keeps a session working until its order rests. Th
 
 The Principles below ground every trigger. In the reply that ends a recipe, name each principle that shaped a decision and the choice it changed. Cite only principles whose file you read this session.
 
-- **The order's intent is the goal.** If the evidence rules out the change asked for, show it and stop. What the ticket says to keep is part of it: a change there, however safe, is never folded or decided alone, and goes the [design route](#autonomy). Restate the goal in each subagent brief, open each PR description with it, and open each final report with it, except after a fully specified one-line edit.
+- **The order's intent is the goal.** If the evidence rules out the change asked for, show it and stop. What the ticket says to keep is part of it: a change there, however safe, is never folded or decided alone, and goes the design route. Restate the goal in each subagent brief, open each PR description with it, and open each final report with it, except after a fully specified one-line edit.
 - **Nontrivial change, architecture decision, or "are we sure?"**: the [how](commands/cook/stations/how.md) station.
-- **About to ask "which approach", "how should I", or "what should this do"**: classify it first. A fact you could observe by running something (behavior, timing, layout, output, perf, whether an eval separates) is not the user's to answer: sketch it per the [prototype](commands/cook/recipes/prototype.md) recipe and let the result decide. In a read-only investigation, answer from the evidence instead. Only a product or preference call no experiment can settle is a call only the user can make, handled per [Autonomy](#autonomy).
+- **About to ask "which approach", "how should I", or "what should this do"**: classify it first. A fact you could observe by running something (behavior, timing, layout, output, perf, whether an eval separates) is not the user's to answer: sketch it per the [prototype](commands/cook/recipes/prototype.md) recipe and let the result decide. In a read-only investigation, answer from the evidence instead. Only a product or preference call no experiment can settle is a call only the user can make, handled per Autonomy.
 - **Any code**: name the data shape first, and choose its organizing structure per the [model the domain](dependencies/principles/model-the-domain.md) principle. Before the code is handed off, its tests are written per the [contract](commands/cook/stations/contract.md) station: locked for the line's coder.
 - **Code crossing a function boundary**: the [architect](commands/cook/stations/architect.md) station, parallel design exploration before implementing.
 - **A design call that is the user's** (stored or wire data, an interface another part uses, how it fails, what a person sees, a piece with no precedent): the [chef's table](commands/cook/stations/chefs-table.md) station, before any test or code is written against it.
@@ -72,7 +72,7 @@ The Principles below ground every trigger. In the reply that ends a recipe, name
 - **Contested design**: the [interrogate](commands/cook/stations/interrogate.md) station before shipping.
 - **Nontrivial multi-step work**: write the throughput checkpoint ([feature](commands/cook/recipes/feature.md) step 3).
 - **Prose written for someone other than the user** (a PR or CR, a commit message, a ticket comment, a doc, a plan the team reviews): the [unslop](commands/cook/stations/unslop.md) station. A reply, a log, or a note only the user reads skips it.
-- **Your reply**: per [Writing the reply](#writing-the-reply).
+- **Your reply**: per Writing the reply.
 - **Prose an agent reads** (skills, agents, rules): the `claude-feature-authoring` skill.
 - **Docs, PR descriptions, commit messages**: the [technical-writing](commands/cook/stations/technical-writing.md) station.
 - **Before a PR**: the [taste](commands/taste/taste.md) command: the Gate, a verify, the general and project reviewers, and the final review.
@@ -81,7 +81,7 @@ The Principles below ground every trigger. In the reply that ends a recipe, name
 - **A PR-status request** ("check on PR X", "get it green", "anything outstanding on X"): the [follow a PR](commands/cook/recipes/follow-a-pr.md) recipe. Opening a PR never starts one.
 - **Landing a PR**: the [merge](commands/cook/recipes/merge.md) recipe. Green is not safe: nothing merges before a verdict from a session that did not write the change covers its current patch.
 - **A review bot commented**: assess each claim on its merits against the code; fix what is real, dismiss noise with a concrete reason, and never churn code to quiet a bot.
-- **This skill is wrong mid-task**: address it right away per [Defects and lessons](#defects-and-lessons). Never silently work around it.
+- **This skill is wrong mid-task**: address it right away per Defects and lessons. Never silently work around it.
 - **Long, autonomous, multi-phase, or headless work**: a decision trail per the [show me your work](commands/cook/stations/show-me-your-work.md) station. A call made without the user also goes to `kitchen.zsh decide`, which the catch-up shows under each merge that never waited for review, and the PR lists under Approach.
 
 ## Principles
@@ -145,7 +145,7 @@ Never deploy to production, except a mitigation the user said go to in [fire](co
 
 **Settle what you can look up.** A question that reading the code, running something, or reading the ticket answers is yours: answer it and carry on. A refused tool call blocks you only once every route to the same information is refused.
 
-**A hard call while cooking that is not the user's goes to the escalation agent**: the escalation role (see [Subagents](#subagents)), given the question and its evidence, told to decide it and spawn nothing. Act on its decision and record it with `kitchen.zsh decide <KEY> "<decision>: <why>" "<the file:line, command, or link behind it>"`. A product or preference call decided this way also flags the PR: `kitchen.zsh order set <KEY> review=true "review_why=decided alone: <the call>"`, so the user sees it before the merge. Every call made this way is also listed in the PR description under Approach.
+**A hard call while cooking that is not the user's goes to the escalation agent**: the escalation role (see Subagents), given the question and its evidence, told to decide it and spawn nothing. Act on its decision and record it with `kitchen.zsh decide <KEY> "<decision>: <why>" "<the file:line, command, or link behind it>"`. A product or preference call decided this way also flags the PR: `kitchen.zsh order set <KEY> review=true "review_why=decided alone: <the call>"`, so the user sees it before the merge. Every call made this way is also listed in the PR description under Approach.
 
 **A decided premise that proves impossible** (the scope the user agreed cannot be delivered) goes to the escalation agent to replan, given the evidence. Act on the new plan, record it with `kitchen.zsh decide`, and flag the PR, since it overturns the user's decision: `kitchen.zsh order set <KEY> review=true "review_why=replanned: <the agreed scope> proved impossible: <why>"`. With the user here, put the question to them instead.
 
@@ -157,7 +157,7 @@ Reach the ticket tracker only through the `ticket-provider` skill and PRs only t
 
 ## Subagents
 
-The session that runs the recipe owns the task list and every spawn. Agents spawn nothing; a subagent is never the coordinator of the recipe itself. Tell every agent: _do the work yourself and spawn nothing. Return only what I act on: files and commits touched, the answer with `file:line`, and what needs deciding._
+The session that runs the recipe owns every spawn. Agents spawn nothing; a subagent is never the coordinator of the recipe itself. Tell every agent: _do the work yourself and spawn nothing. Return only what I act on: files and commits touched, the answer with `file:line`, and what needs deciding._
 
 **Pick the agent by role, and its model and effort by the role's type.** Before your first dispatch, and again after compaction, run `python3 ~/.claude/skills/kitchen/commands/roster/scripts/levers.py`. Under `opts` it prints, for each type, the opts every dispatch of that type passes: pass exactly those, and none after a failed run.
 
@@ -205,7 +205,7 @@ Keep a code comment only for a non-obvious why the code cannot show. A verify or
 
 ## Recipes
 
-Match the work to a recipe below and read its file. Open the task list (`ToolSearch` with `select:TaskCreate,TaskUpdate`) with the recipe's steps copied in verbatim, one task per step, before any task-specific ones. A step you choose not to do stays, marked `skip: <reason>`.
+Match the work to a recipe below and read its file.
 
 A large or cross-cutting effort, or work no recipe fits, routes to the [figure it out](commands/cook/stations/figure-it-out.md) station, which designs a bespoke recipe; on an order, intake writes it as the order's `steps` with recipe `bespoke`.
 
@@ -224,7 +224,7 @@ What an order can carry (intake picks one):
 - [`eval`](commands/cook/recipes/eval.md): testing how a skill, structure, or prompt change you are unsure of affects agent behavior before promoting it.
 - [`enforce`](commands/cook/recipes/enforce.md): make the project enforce a kind of slip its reviewers keep catching ("Enforce <class>").
 - [`multi-phase-plan`](commands/cook/recipes/multi-phase-plan.md): work that spans phases or several PRs, planned before any is built.
-- [`catering`](commands/cook/recipes/catering.md): a new system, a new design, or a large refactor whose target design is unsettled: a plan, a functional spec, and an implementation plan written with the user, then shipped in deployments, each one PR built on a skeleton the user approves and reviewed by them staged.
+- [`catering`](commands/cook/recipes/catering/catering.md): a new system, a new design, or a large refactor whose target design is unsettled: a high level design and an implementation plan written with the user, then shipped in deployments, each one PR built on a skeleton the user approves and reviewed by them staged.
 - `bespoke`: the order's own `steps`.
 
 What every order passes through, run by [cook](commands/cook/cook.md):

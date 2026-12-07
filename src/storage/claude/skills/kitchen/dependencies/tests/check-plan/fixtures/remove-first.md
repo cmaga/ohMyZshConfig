@@ -2,40 +2,63 @@
 
 # Greeter: implementation plan
 
-Plan: `docs/plan.md` · Spec: `docs/spec.md`
+High level design: `docs/high-level-design.md`
+
+## Components
+
+### C-1: the greeter service
+
+Greets by name.
+
+**Behavior**
+
+- **C-1.1:** An empty name greets the world. Serves FR-1.
+
+**Tests**
+
+- **C-1.T1:** Greet with an empty name. Proves C-1.1, NFR-1.
+
+### C-2: the greeter cli
+
+Prints a greeting.
+
+**Behavior**
+
+- **C-2.1:** The cli prints the greeting for its first argument.
+  Serves FR-1.
+
+**Tests**
+
+- **C-2.T1:** Run the cli with no argument and with one. Proves C-1.1,
+  C-2.1.
 
 ## Decisions
 
 - **DEC-1:** Greetings are plain strings. Why: simplest. Beat: a struct. Settled by: you.
-  - **Contract:** `greet(name: string): string`: never throws
 
 ## Coverage
 
-| Spec item | Task |
-| --------- | ---- |
-| FR-1      | D1.P2.T1 |
-| NFR-1     | D1.P2.T2 |
-| C-1.1     | D1.P2.T1, D2.P2.T1 |
-| C-1.T1    | D1.P1.T1 |
+| Item   | Task |
+| ------ | ---- |
+| FR-1   | D1.P2.T1 |
+| NFR-1  | D1.P2.T2 |
+| C-1.1  | D1.P2.T1 |
+| C-1.T1 | D1.P1.T1 |
+| C-2.1  | D2.P3.T1 |
+| C-2.T1 | D2.P2.T1 |
 
-## Checks today's code performs
+## Today's code the build changes
 
-| Check | Where | Fate | Task |
-| ----- | ----- | ---- | ---- |
-| none empty | `src/a.ts:3` | moved | D1.P2.T1 |
-| old guard | `src/a.ts:9` | retired: dead | - |
-
-## Behavior in code the build deletes or rewrites
-
-| Behavior | Where | Fate | Task |
-| -------- | ----- | ---- | ---- |
-| legacy banner | `src/b.ts:1` | retired: unused | - |
+| Check or behavior | Where | Fate | Task |
+| ----------------- | ----- | ---- | ---- |
+| none empty | `src/a.ts` `greet` | moved | D1.P2.T1 |
+| old guard | `src/a.ts` `guard` | retired: dead | - |
+| legacy banner | `src/b.ts` `banner` | retired: unused | D2.P1.T1 |
 
 ## Deployment 1: greeter lib
 
 - **Forced by:** none: the only reason
 - **Proof:** `node test/greet.js`
-- **Touches:** C-1
 - **Recipe:** feature
 
 ### Phase 1: Skeleton
@@ -43,31 +66,26 @@ Plan: `docs/plan.md` · Spec: `docs/spec.md`
 #### D1.P1.T1: the skeleton
 
 - **Depends on:** none
+- **Component:** C-1
 - **Files:** `src/greet.ts`, `test/greet.test.ts`
-- **Consumes:** none
-- **Produces:** DEC-1
 - **Decisions:** DEC-1
 - **Work:** Stub greet and lock its tests.
 
 ### Phase 2: Behavior
 
-- **Fan-out:** the tasks touch different files and share no interface a DEC fixes.
-
 #### D1.P2.T1: greet
 
 - **Depends on:** D1.P1.T1
+- **Component:** C-1
 - **Files:** `src/a/greet.ts`
-- **Consumes:** DEC-1
-- **Produces:** none
 - **Decisions:** DEC-1
 - **Work:** Implement greet.
 
 #### D1.P2.T2: timing
 
 - **Depends on:** D1.P1.T1
+- **Component:** C-1
 - **Files:** `src/b/`
-- **Consumes:** DEC-1
-- **Produces:** none
 - **Decisions:** DEC-1
 - **Work:** Keep greet fast.
 
@@ -75,7 +93,6 @@ Plan: `docs/plan.md` · Spec: `docs/spec.md`
 
 - **Forced by:** data first: the lib ships first
 - **Proof:** `node cli.js`
-- **Touches:** C-1
 - **Recipe:** refactor
 
 ### Phase 1: Remove the old banner
@@ -83,9 +100,8 @@ Plan: `docs/plan.md` · Spec: `docs/spec.md`
 #### D2.P1.T1: delete the banner
 
 - **Depends on:** none
+- **Component:** none
 - **Files:** `src/b.ts`
-- **Consumes:** none
-- **Produces:** none
 - **Decisions:** none
 - **Work:** Delete the banner; done when nothing outside `src/b.ts` imports it and the Gate passes.
 
@@ -94,9 +110,8 @@ Plan: `docs/plan.md` · Spec: `docs/spec.md`
 #### D2.P2.T1: the cli skeleton
 
 - **Depends on:** D1.P2.T1, D2.P1.T1
+- **Component:** C-1, C-2
 - **Files:** `src/cli.ts`
-- **Consumes:** DEC-1
-- **Produces:** none
 - **Decisions:** DEC-1
 - **Work:** Stub the cli.
 
@@ -105,8 +120,7 @@ Plan: `docs/plan.md` · Spec: `docs/spec.md`
 #### D2.P3.T1: wire
 
 - **Depends on:** D2.P2.T1
+- **Component:** C-2
 - **Files:** `src/cli.ts`
-- **Consumes:** none
-- **Produces:** none
 - **Decisions:** none
 - **Work:** Wire the cli.

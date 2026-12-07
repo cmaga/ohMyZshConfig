@@ -1,13 +1,13 @@
 #!/usr/bin/env zsh
-# A workspace type for the seam cases, with no tool behind it: a directory marked .fakeworkspace holds its repos in
+# A multi-repo type for the seam cases, with no tool behind it: a directory marked .fakemultirepo holds its repos in
 # src/, and worktree NAME holds a git worktree of each repo in worktrees/NAME/src/<repo>.
 US=$'\x1f'
 verb=$1; shift
 case $verb in
   root) # PATH
     d=${1:A}
-    while [[ $d != / ]]; do [[ -f $d/.fakeworkspace ]] && { print -r -- $d; exit 0; }; d=${d:h}; done
-    print -u2 -- "fake: $1 is in no fake workspace"; exit 1 ;;
+    while [[ $d != / ]]; do [[ -f $d/.fakemultirepo ]] && { print -r -- $d; exit 0; }; d=${d:h}; done
+    print -u2 -- "fake: $1 is in no fake multi-repo project"; exit 1 ;;
   path) print -r -- $1/worktrees/$2 ;; # PROJECT NAME
   repos) # PROJECT ORDER-FILE DIR
     name=$(jq -r .key $2) d=${3:A}

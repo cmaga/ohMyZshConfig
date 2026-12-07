@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# What every workspace type shares: an order's worktree holds a git worktree of each repo the order's packages
+# What every multi-repo type shares: an order's worktree holds a git worktree of each repo the order's packages
 # ({"<repo>": "<base>"}) list, each on a branch named after the order and tracking its own base. A type script sets
 #
 #     TYPE   its name, for messages and its lock
@@ -56,10 +56,10 @@ wt_of() { # PROJECT NAME: the directory of worktree NAME
 
 rows() { # PROJECT ORDER-FILE NAME: one repo row per repo of worktree NAME; dies unless it holds exactly the order's repos
   local wt=$(wt_of $1 $3) key=$(jq -r .key $2) d p; local -a lacks=()
-  [[ -d $wt/$SUB ]] || die "no worktree $3; kitchen.zsh workspace enter $key"
+  [[ -d $wt/$SUB ]] || die "no worktree $3; kitchen.zsh repos enter $key"
   read_bases $2
   for p in ${(ok)BASE}; do [[ -e $wt/$SUB$p/.git ]] || lacks+=($p); done
-  (( $#lacks )) && die "worktree $3 lacks ${(j:, :)lacks}, which the order's packages list: kitchen.zsh workspace enter $key${${3:#$key}:+ $3} adds them"
+  (( $#lacks )) && die "worktree $3 lacks ${(j:, :)lacks}, which the order's packages list: kitchen.zsh repos enter $key${${3:#$key}:+ $3} adds them"
   for d in $wt/$SUB*(/N); do
     [[ -e $d/.git ]] || continue
     [[ -n ${BASE[${d:t}]:-} ]] || die "${d:t} is in worktree $3 but not in the order's packages: kitchen.zsh order set $key packages=@<file>"
@@ -102,7 +102,7 @@ settle() { # PROJECT KEY NAME: each repo of worktree NAME on its base, or for an
     if [[ $3 == $2 ]]; then
       align $d $BASE[$pkg] $2
     else
-      tip=$(git -C $d rev-parse -q --verify "refs/heads/$2^{commit}") || die "$pkg has no branch $2: kitchen.zsh workspace enter $2 first"
+      tip=$(git -C $d rev-parse -q --verify "refs/heads/$2^{commit}") || die "$pkg has no branch $2: kitchen.zsh repos enter $2 first"
       git -C $d checkout -q -f --detach $tip || die "could not check out $2 in $d"
     fi
   done
@@ -138,7 +138,7 @@ verb_check() { # PROJECT ORDER-FILE [NAME]: one status row per repo; exit 1 when
     up=$(git -C $d rev-parse -q --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || up=nothing
     st=( ${(f)"$(git -C $d status --porcelain)"} )
     printf '%s\t%s\ttracks %s\t%s ahead\t%s dirty\n' $pkg $base $up "$(git -C $d rev-list --count origin/$base..HEAD 2>/dev/null)" $#st
-    [[ $up == origin/$base ]] || { warn "$pkg tracks $up, not origin/$base: kitchen.zsh workspace enter $key sets it"; bad=1; }
+    [[ $up == origin/$base ]] || { warn "$pkg tracks $up, not origin/$base: kitchen.zsh repos enter $key sets it"; bad=1; }
     check_note $d $st
     p=$1/$SUB$pkg
     def=$(git -C $p symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)

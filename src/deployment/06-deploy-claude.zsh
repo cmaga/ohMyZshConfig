@@ -285,20 +285,10 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
     # attribution could not measure per-lever slices and the pipeline was not worth
     # its maintenance; lever costs now come from Artificial Analysis cost per task plus
     # published research).
-    # CLAUDE_CODE_ENABLE_TODO_TOOLS restores the task-list tools (TaskCreate /
-    # TaskUpdate / TaskList / TaskGet), which newer models suppress by default.
-    # The binary gates them on a model list — [["opus",[4,8]],["sonnet",[5]],
-    # ["fable",[5]],["mythos",[5]]] — falling back to the server-side
-    # `tengu_rosy_wren` flag; an explicit true short-circuits both. The var is
-    # declared as a bool, so the string "1" coerces correctly. Verified against
-    # 2.1.266 on 2026-09-09; a running session picks it up without a restart.
-    # DISABLE_GROWTHBOOK was set here on 2026-07-22 chasing the same goal against
-    # the wrong flag name, then removed: it forces EVERY feature flag to its
-    # compiled default (66 flags measured), which also turns off bridge
-    # attestation enforcement, malformed-tool-use retry, ultraplan, and push
-    # notifications. That trade is not worth a status checklist, and the env var
-    # above makes it unnecessary. It is deleted rather than merely omitted so
-    # machines that took the interim deploy get it stripped.
+    # The task-list tools (TaskCreate, TaskUpdate, TaskList, TaskGet) are denied: their list
+    # clutters the screen, and the order's `step` field is the resumption state. The
+    # CLAUDE_CODE_ENABLE_TODO_TOOLS env var that once restored them is deleted, and so is
+    # DISABLE_GROWTHBOOK, which forced every feature flag to its compiled default.
     # ANTHROPIC_DEFAULT_SONNET_MODEL binds the `sonnet` alias to the 1M window,
     # so a per-call Agent `model: "sonnet"` (an enum with no [1m] form) gets it
     # too; a bare alias gets 200k under an Opus parent, and large-input Sonnet
@@ -313,23 +303,22 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
         if [ ! -f "$SETTINGS_DEST" ]; then
             echo '{}' > "$SETTINGS_DEST"
         fi
-        print_status "info" "Setting BashTool timeout and task-tool env vars..."
+        print_status "info" "Setting BashTool timeout env vars and tool denies..."
         jq --arg statusline "bash $STATUSLINE_DEST" '.env = ((.env // {}) + {
                 "BASH_DEFAULT_TIMEOUT_MS":"600000",
                 "BASH_MAX_TIMEOUT_MS":"3600000",
-                "CLAUDE_CODE_ENABLE_TODO_TOOLS":"1",
                 "ANTHROPIC_DEFAULT_SONNET_MODEL":"claude-sonnet-5-5[1m]"
-            }) | del(.env.DISABLE_GROWTHBOOK,
+            }) | del(.env.DISABLE_GROWTHBOOK, .env.CLAUDE_CODE_ENABLE_TODO_TOOLS,
                      .env.CLAUDE_CODE_ENABLE_TELEMETRY, .env.OTEL_METRICS_EXPORTER,
                      .env.OTEL_EXPORTER_OTLP_PROTOCOL, .env.OTEL_EXPORTER_OTLP_ENDPOINT,
                      .env.OTEL_METRIC_EXPORT_INTERVAL)
             | .permissions.deny = ((.permissions.deny // [])
-                | reduce ("mcp__claude_ai_Notion", "mcp__claude_ai_Google_Drive") as $d (.; if any(. == $d) then . else . + [$d] end))
+                | reduce ("mcp__claude_ai_Notion", "mcp__claude_ai_Google_Drive", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet") as $d (.; if any(. == $d) then . else . + [$d] end))
             | .statusLine = {"type":"command","command":$statusline}' \
             "$SETTINGS_DEST" > "${SETTINGS_DEST}.tmp" \
             && mv "${SETTINGS_DEST}.tmp" "$SETTINGS_DEST" \
             || error "Failed to merge env vars into settings.json"
-        print_status "success" "BashTool timeouts set (default=10m, max=60m), task tools enabled, sonnet alias bound to 1M, Notion and Google Drive tools denied, status line set"
+        print_status "success" "BashTool timeouts set (default=10m, max=60m), sonnet alias bound to 1M, Notion, Google Drive and task-list tools denied, status line set"
     else
         print_status "warning" "jq not found — skipping env merge"
     fi
@@ -361,7 +350,9 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
     # order book. This brings a book written before it in line: each project gets
     # its own last-look marker, phase "session" becomes "cook", and an unfinished
     # order a user session worked becomes guided. Since 2026-11-25, when manual
-    # mode was retired, a manual order becomes co-write. It changes only what is
+    # mode was retired, a manual order becomes co-write. Since 2026-12-07, when a
+    # project of several repos was renamed from workspace to multi-repo project,
+    # a line's "workspace" field becomes "multi_repo". It changes only what is
     # still in the old form, so a second run does nothing. By January 2027 every
     # machine should have deployed past it; delete this function and its call then.
     migrate_kitchen_order_books() {
@@ -372,6 +363,10 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
             [ -f "$dir/line.json" ] || continue
             if [ -f "$book/.last-look" ] && [ ! -f "$dir/.last-look" ]; then
                 cp "$book/.last-look" "$dir/.last-look" && n=$((n + 1))
+            fi
+            if jq -e 'has("workspace")' "$dir/line.json" >/dev/null 2>&1; then
+                jq '.multi_repo //= .workspace | del(.workspace)' "$dir/line.json" \
+                    > "$dir/line.json.tmp" && mv "$dir/line.json.tmp" "$dir/line.json" && n=$((n + 1))
             fi
             local -a orders=( "$dir"/orders/*.json(N) )
             (( $#orders )) || continue
@@ -443,7 +438,7 @@ echo "  - Agents: $CLAUDE_AGENTS_DEST"
 echo "  - Hook scripts: $CLAUDE_DIR/hooks/"
 echo "  - Status line: $CLAUDE_DIR/statusline-command.sh (statusLine in $SETTINGS_DEST)"
 echo "  - Hooks: $SETTINGS_DEST (merged)"
-echo "  - BashTool timeouts, task tools, sonnet 1M alias env: $SETTINGS_DEST (env)"
+echo "  - BashTool timeouts, sonnet 1M alias env, tool denies: $SETTINGS_DEST (env)"
 (( ${#COMPANIES} )) && echo "  - Company accounts: ~/.claude-{${(j:,:)COMPANIES}} (config linked from $CLAUDE_DIR)"
 
 print_status "success" "Claude Code deployment complete!"

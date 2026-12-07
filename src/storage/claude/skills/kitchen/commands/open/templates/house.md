@@ -26,7 +26,7 @@ How kitchen works this project.
 
 <What makes a path critical in this project: where a mistake loses money or data, exposes it, or weakens a check that guards it.>
 
-**Extra effort:** code on the path is written by the critical-code agent, and every other agent on it runs one effort step higher, reviews included. **Waits for me:** a PR that touches the path waits for my review, unless its order named the path at intake. Deleted tests and silenced checks always wait.
+**Extra effort:** code on the path is written by the critical-code agent, and every other agent on it runs one effort step higher, reviews included. **Waits for me:** a PR that touches the path waits for my review. Deleted tests and silenced checks always wait.
 
 | Path | What it is | Extra effort | Waits for me |
 |---|---|---|---|
