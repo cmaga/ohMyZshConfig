@@ -17,7 +17,7 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 
     In a multi-repo project (Projects of several repos in SKILL.md), read the type's doc now (`kitchen.zsh repos` prints its path): steps 3, 5, and 7 use its Repos and Bases sections.
 
-2.  **Gather Context** Read the ticket with the `ticket-provider` skill. A part (an order `kitchen.zsh order part` opened) shares its ticket with the other parts: its scope is the plan section in its `intent`, steps 2 and 3 read the ticket only for context, and step 4 agrees that section.
+2.  **Gather Context** Read the ticket with the `ticket-provider` skill.
 
 - Grab all possible information associated with the ticket: summary, description, custom fields, every comment, links, status, assignee, attachments, parent tickets, and subtasks. Read each link in full, not its summary. Capture the reporter's words, the expected and observed behavior, version and environment, frequency and trigger, error text, links to existing PRs or commits, and any statement that someone is already on it. Read screenshots and logs; when one cannot be read, say so rather than guess what it shows. If you can't access external links stop and ask the user to paste it for you.
 - Read each parent ticket up to the epic the same way, links included: the design and decisions behind a subtask live there.
@@ -34,7 +34,7 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 
 5.  **Pick the recipe and write the done-when**, once the scope is agreed. The recipe's own steps find the approach, so intake researches none.
     - The recipe is the one from the list in Recipes in SKILL.md whose line fits the agreed scope, not the ticket's label. A ticket that bundles separable changes gets `multi-phase-plan`. A new system, a new design, or a large refactor whose target design is unsettled gets `catering`. None fits: `bespoke`, with the order's own `steps` designed per the [figure it out](../cook/stations/figure-it-out.md) station, each ending in a check and none waiting on the user: a step's measured result decides what comes next.
-    - Each done-when line is a check that could fail: a command, a test, or a drive of the app that fails on the base branch today and passes once the order is done. "The settings page loads with no error, and errors today" qualifies; "works well" does not. A part or a ticket from a multi-phase plan carries Verify blocks: they become the done-when as written. A `catering` order takes none.
+    - Each done-when line is a check that could fail: a command, a test, or a drive of the app that fails on the base branch today and passes once the order is done. "The settings page loads with no error, and errors today" qualifies; "works well" does not. A ticket from a multi-phase plan carries Verify blocks: they become the done-when as written. A `catering` order takes none.
     - **In a multi-repo project, the repos and their bases.** Name every repo whose files the agreed scope touches, as far as step 3's reading shows; cook step 9 adds one found later. Pick each repo's base, and any field the order carries besides, as the type's doc says under Bases, which also says when the repos need more than one order. Never default a base: one order can mix them.
 
 6.  [DISCUSSION] **Recipe, mode, and review.** Send the recipe, the mode, and whether the PR waits for the user's review, each with its reason, and, for `bespoke`, the steps. The Intake defaults section of the project rules (`.claude/kitchen/house.md`) goes first and wins.

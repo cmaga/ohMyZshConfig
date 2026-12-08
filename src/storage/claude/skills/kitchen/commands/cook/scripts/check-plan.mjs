@@ -5,8 +5,10 @@ import process from "node:process";
 const RULE =
 	"Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.";
 const LANES = /Ten lanes on `[^`<>]+` at the PR head/;
+const ORDER = /^`[a-z-]+` recipe, `(co-write|guided|auto)` mode\.$/;
 const SUB_BLOCKS = [
 	"Depends on.",
+	"Order.",
 	"Files.",
 	"Build.",
 	"You see.",
@@ -17,7 +19,7 @@ const SUB_BLOCKS = [
 	"Merge.",
 ];
 const PROGRAM_H3 = ["Open the orders", "PR mechanics", "Verdict and merge", "Boot recipe"];
-const PROGRAM_MARKERS = ["`kitchen.zsh order part", "`ticket-provider` skill", "is blocked by", "Hold each part at `new`"];
+const PROGRAM_MARKERS = ["`kitchen.zsh order part", "`ticket-provider` skill", "is blocked by", "Each part opens `ready`"];
 const HOW_TO_READ_MARKERS = [
 	"One box is one unit of work",
 	"names the evidence",
@@ -413,6 +415,8 @@ for (const pr of prSections) {
 
 	const depends = block("Depends on.");
 	if (depends && depends.rest === "") fail(depends.n, `${pr.title}: Depends on names nothing`);
+	const order = block("Order.");
+	if (order && !ORDER.test(order.rest)) fail(order.n, `${pr.title}: Order is not "\`<recipe>\` recipe, \`<mode>\` mode."`);
 	for (const name of ["Files.", "Build.", "You see.", "Verify, unit.", "Merge."]) {
 		const b = block(name);
 		if (b && boxes(b.lines).length === 0) fail(b.n, `${pr.title}: ${name} has no box`);
@@ -456,7 +460,7 @@ for (const pr of prSections) {
 	}
 
 	const total = boxes(pr.body).length;
-	const cells = SUB_BLOCKS.filter((s) => s !== "Depends on.").map((s) => `${s.replace(/[ ,.]+/g, "-").replace(/-$/, "").toLowerCase()}=${counts[s] ?? 0}`);
+	const cells = SUB_BLOCKS.filter((s) => s !== "Depends on." && s !== "Order.").map((s) => `${s.replace(/[ ,.]+/g, "-").replace(/-$/, "").toLowerCase()}=${counts[s] ?? 0}`);
 	report.push(`${pr.title}  boxes=${total}  ${cells.join(" ")}`);
 }
 

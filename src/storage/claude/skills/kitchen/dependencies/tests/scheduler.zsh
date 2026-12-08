@@ -1282,9 +1282,13 @@ order_part_takes_the_fields_of_order_new_and_lets_after_be_overridden() {
   eq "$(ord A-2 summary)" 'second CR' 'summary'
   eq "$(ord A-2 after)" '[]' 'the caller'"'"'s after replaces the chain'
   eq "$(ord A-2 ticket)" A 'ticket'
+  k order part A status=ready recipe=feature mode=co-write review=true 'after=[]' > /dev/null
+  eq "$(ord A-3 status)" ready 'a part opens ready with no intake of its own'
+  isyes "[[ -n $(ord A-3 ready_at) ]]" 'and is stamped ready, so next orders it'
+  eq "$(k order next co-write)" A-3 'next starts it'
   OUT=$(k order part A mode=sideways 2>&1); RC=$?
   eq $RC 1 'a refused field refuses the part'
-  isyes "[[ ! -e $BOOKDIR/orders/A-3.json ]]" 'and leaves no stray order'
+  isyes "[[ ! -e $BOOKDIR/orders/A-4.json ]]" 'and leaves no stray order'
 }
 
 order_ticket_prints_the_ticket_an_order_works_under() {
