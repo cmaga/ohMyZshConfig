@@ -11,7 +11,7 @@ Contents: Steps, Commits, Titles, The PR body, Size and stacks.
 3. **Record the gate.** `kitchen.zsh order gated <KEY>` records the change the gate passed, so a later change to it is caught. In a multi-repo project run it once: it stores one id over every repo, and `gated_head` and `gated_base` as one `<repo>: <sha>` row per repo.
 4. **Fold the branch into one commit, then run the full suite once.**
    1. With a clean tree, run `bash ~/.claude/skills/kitchen/dependencies/scripts/contract-check.sh origin/<base>`; it must not report the contract broken. After the fold every test edit sits in one commit, and the check can no longer tell who made it. It names the latest contract commit.
-   2. Note `git rev-parse HEAD^{tree}`, `git fetch origin <base>`, then `git reset --soft $(git merge-base HEAD origin/<base>)` and commit per Commits. `git rev-parse HEAD^{tree}` must print what you noted. A catering deployment skips the fold and keeps its commit per phase, so the user can read it phase by phase.
+   2. Note `git rev-parse HEAD^{tree}`, `git fetch origin <base>`, then `git reset --soft $(git merge-base HEAD origin/<base>)` and commit per Commits. `git rev-parse HEAD^{tree}` must print what you noted.
    3. `git rebase origin/<base>`, resolving any conflict so both sides' intent survives.
    4. Run the `Gate` command from the project rules (`.claude/kitchen/house.md`). Red: fix, `git commit --amend --no-edit`, re-run only the failures each fix could change, then every failure once, then the full suite; a test that fails twice at the same step after a fix is a finding to trace, not one to rerun. Green: push through the `git-provider` skill (its Push operation).
    - **In a multi-repo project** (Projects of several repos in SKILL.md), run 4.1 through `kitchen.zsh each <KEY> --changed --` against `origin/\$BASE`, as [taste](../../taste/taste.md)'s multi-repo project bullet says, without `--run`. Do 4.2 and 4.3 in each repo with commits, against that repo's base: the subject is the PR's title in every repo, so the change reads as one, and the trailers are that repo's own latest contract trailers. Then run the Gate once, as the type's doc says under Gate; on red, fix in the repo that failed. On green, push each repo through the `git-provider` skill, in its several-repo form where the host has one (crux mode's several packages in one worktree), which does nothing before the PR exists.
@@ -23,7 +23,7 @@ Opening a PR does not start a [follow a PR](follow-a-pr.md) pass. The scheduler 
 
 ## Commits
 
-Commit liberally while working; those commits save work and never reach the base. Step 4 folds them into the PR's one commit, so reverting the PR's merge removes the change whole (a catering deployment's PR keeps one commit per phase instead):
+Commit liberally while working; those commits save work and never reach the base. Step 4 folds them into the PR's one commit, so reverting the PR's merge removes the change whole:
 
 - Subject: the PR's title in the `git-provider` skill's `commitFormat` for the project; with none, Conventional Commits.
 - Body: a few lines on what the change does, not how it got there.
