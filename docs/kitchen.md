@@ -366,9 +366,9 @@ The planning stages and the skeleton run with you. The bodies, phase 2 on, run i
 
 ### Polish
 
-The scribe does nothing until the last deployment merges, so it never documents code still changing: deployment orders skip the vault step of [open a PR](../src/storage/claude/skills/kitchen/commands/cook/recipes/open-a-pr.md) step 3. Polish starts in the session that confirms the last deployment merged, with you there and no command to type, and runs without a goal. Then:
+Nothing is documented until the last deployment merges, so no document describes code still changing. Polish starts in the session that confirms the last deployment merged, with you there and no command to type, and runs without a goal. Then:
 
-1. **The planning documents retire into documentation.** The scribe updates the vault from the final implementation plan's components, and the project's own doc requirements are met in their own PR, or wherever the project keeps its docs. Both documents are attached to the epic for the record.
+1. **The design is committed.** The HLD is brought in line with what shipped, from the final implementation plan and the decisions the deployments logged, and committed to the designs folder the project's `CLAUDE.md` names, as the record of why the system was built as it was. The project's own doc requirements are met in the same PR. Both documents are attached to the epic for the record.
 2. **Cleanup.** The epic and the catering order close, and pruning removes the worktree with the untracked documents.
 
 A new required `## Docs` section of the project rules says where the project's docs go and what a change must update. `kitchen.zsh house` prints `not set up` for a project that lacks it, so every existing project takes no new work until `/kitchen open` adds it.
@@ -542,7 +542,7 @@ The floor plan in the repo's `CLAUDE.md` places every skill, agent, rule, and ho
 | `commands/taste/calibrate.md` | Taste bud calibration, `/kitchen taste calibrate`: brings the verify skill back in line with the app |
 | `commands/taste/taste.md`, `taste/done-when.md` | The pass, also `/kitchen taste` on any branch: the Gate, a verify, the general and project tasters, the Gate again, and the final review, which gives the verdict before the PR |
 | `commands/taste/verify.md` | Does the change work: an agent that did not write it drives it, in full or targeted at a fix, before the PR; after the PR, `/kitchen taste verify <KEY>` records PASS, PASS+NOTES, or FAIL for a change no verdict covers |
-| `commands/roster/roster.md`, `commands/roster/` | Model and effort per type of work, was `optimize-usage`; the vault agents left it, pinned to opus |
+| `commands/roster/roster.md`, `commands/roster/` | Model and effort per type of work, was `optimize-usage` |
 | `commands/reflect/reflect.md`, `commands/reflect/` | `/kitchen reflect`: three reviewers mine the session for lessons; the kitchen rows you pick are edited and left uncommitted for your review, and the rest route per Defects and lessons. pstack's manual `/reflect`; a station until 2026-11-03 |
 | `commands/fire/fire.md` | `/kitchen fire`: a production incident worked with you, root cause to mitigation, each step on your go; the long-term fix and any remedy leave as tickets for the line. `open` asks for the project's `## Production` facts |
 | `agents/taster-agent.md` | One narrow judgment checker |

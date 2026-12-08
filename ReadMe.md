@@ -165,7 +165,7 @@ The repository includes centralized Claude Code configuration management:
 ### Claude Code Configuration Files
 
 - `src/storage/claude/CLAUDE.md` — Global CLAUDE.md applied to every project
-- `src/storage/claude/rules/` — Modular rule files (CLI usage, code quality, memory bank, knowledge vault, etc.)
+- `src/storage/claude/rules/` — Modular rule files (CLI usage, code quality, memory use, etc.)
 - `src/storage/claude/skills/` — Custom skills with optional repository dependencies
 - `src/storage/claude/agents/` — Subagent definitions
 - `src/storage/claude/hooks.json` — Hook config merged into `~/.claude/settings.json` at deploy time

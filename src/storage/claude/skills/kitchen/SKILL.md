@@ -99,7 +99,7 @@ Read the principle's file in full before you apply it. Each entry says when it a
 - [Outcome-oriented execution](dependencies/principles/outcome-oriented-execution.md). Planned rewrites and migrations with explicit phase boundaries. Converge on the target architecture; don't preserve throwaway compatibility states.
 - [Experience first](dependencies/principles/experience-first.md). Product, UX, or feature-scope tradeoffs. Choose user delight over implementation convenience.
 - [Exhaust the design space](dependencies/principles/exhaust-the-design-space.md). A novel interaction or architectural decision with no precedent. Build two or three competing prototypes and compare before committing.
-- [Look it up](dependencies/principles/look-it-up.md). Choosing a stack, library, architecture, or pattern, or relying on how an outside tool or API behaves. What you know has a cutoff: search current docs and practice before you choose, and cite what you found.
+- [Look it up](dependencies/principles/look-it-up.md). Choosing a stack, library, architecture, or pattern, relying on how an outside tool or API behaves, or changing what exists. What you know has a cutoff: search current docs and practice before you choose, find out why what exists was built before you change it, and cite what you found.
 - [Build the lever](dependencies/principles/build-the-lever.md). Any nontrivial work. Build the tool that does or proves it (codemod, script, generator), not by hand. The tool is what a reviewer reruns.
 
 **Architecture**

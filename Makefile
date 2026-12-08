@@ -113,11 +113,6 @@ lint: ## Format files and run lint checks
 		fi; \
 	done
 	@printf "\n"
-	@printf "$(BLUE)Running vault linter evals...$(NC)\n"
-	@if [ -f "$(STORAGE_DIR)/claude/skills/capture-documentation/evals/run.sh" ]; then \
-		bash "$(STORAGE_DIR)/claude/skills/capture-documentation/evals/run.sh" || exit 1; \
-	fi
-	@printf "\n"
 	@printf "$(GREEN)All lint checks passed!$(NC)\n"
 
 deploy: deploy-zsh deploy-git deploy-claude deploy-automations finalize ## Deploy all configs (zsh, git, claude, automations)

@@ -5,7 +5,7 @@
 - Commit history (messages, dates, authors, diffs)
 - PR descriptions, review comments, and discussion threads (via `gh`)
 - Inline code comments, TODOs, FIXMEs, deprecation notes
-- ADRs (architectural decision records) if the repo keeps them
+- High-level designs in the folder the project's `CLAUDE.md` names, and any ADRs (architectural decision records) the repo keeps
 - Tests, whose names and assertions often encode the edge cases that motivated a change
 - Related files modified in the same commits (co-change signal)
 - CHANGELOG entries and release notes in the repo

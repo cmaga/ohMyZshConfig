@@ -9,16 +9,6 @@
             "command": "$HOME/.claude/hooks/deny-busy-loops.sh"
           }
         ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.claude/hooks/guard-vault-write.sh",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -28,22 +18,6 @@
           {
             "type": "command",
             "command": "$HOME/.claude/hooks/clear-symdocs-claude-md.sh"
-          },
-          {
-            "type": "command",
-            "command": "bash \"$HOME/.claude/skills/capture-documentation/scripts/vault-git.sh\" --hook",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$HOME/.claude/skills/capture-documentation/scripts/vault-audit.sh\" --hook",
-            "timeout": 60
           }
         ]
       }

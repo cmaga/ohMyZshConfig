@@ -10,7 +10,7 @@ Write these to their home instead of memory:
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | Ticket status, progress, and blockers                  | Jira                                                                                |
 | What merged, and when                                  | git                                                                                 |
-| Decisions, constraints, architecture, and domain rules | The knowledge vault when the project has one, otherwise the project's documentation |
+| Decisions, constraints, architecture, and domain rules | The code (a comment, a test, or a check's failure message), or the high-level design of the change that made them |
 
 ## How To Write Memories
 

@@ -10,7 +10,7 @@
 #   promoted.tsv       class ticket time
 #   due.tsv            class due count: each class the catch-up lists until a promotion answers it
 #   log/               one log per session the scheduler starts
-#   notices.tsv        date text: vault and teardown events for the catch-up
+#   notices.tsv        date text: events for the catch-up
 #
 # Usage: a KEY may be an epic's key, for the order building it; a value written
 # @/absolute/path is read from that file.
@@ -60,7 +60,6 @@ zmodload -F zsh/stat b:zstat
 
 BOOK="${KITCHEN_BOOK:-$HOME/.claude-artifacts/workflows/kitchen}"
 ALIASES="${KITCHEN_ALIASES:-${ZSH:-$HOME/.oh-my-zsh}/custom/aliases.zsh}"
-VAULT_GIT="$HOME/.claude/skills/capture-documentation/scripts/vault-git.sh"
 TICKET="$HOME/.claude/skills/ticket-provider/dependencies/scripts/ticket.zsh"
 WS_DIR="${KITCHEN_MULTI_REPO:-${0:A:h:h:h}/multi-repo}"
 MAX_RETRIES=3
@@ -622,21 +621,7 @@ repos_cmd() { # [VERB KEY [ARG...]]: the path of the line's multi-repo type doc,
   [[ -n $t ]] || { (( $# )) && die "${dir:t} names no multi-repo type"; return 0; }
   (( $# )) || { ws_file $t md; return; }
   [[ $1 == path ]] && { ws_run $dir path ${3:-${f:t:r}}; return; }
-  [[ $1 == enter ]] || { ws_run $dir $1 $f "${@:3}"; return; }
-  local wt; wt=$(ws_run $dir enter $f "${@:3}") || exit 1
-  print -r -- $wt
-  # a session in a multi-repo project enters no worktree, so no hook gives a package its vault
-  vault_sync_ws $dir $f $wt
-}
-
-vault_sync_ws() { # LINE-DIR ORDER-FILE WORKTREE: sync each repo's vault into the worktree, its vault: lines on stderr
-  [[ -f $VAULT_GIT ]] || return 0
-  local row label rdir base
-  for row in ${(f)"$(ws_run $1 repos $2 $3 2>/dev/null)"}; do
-    IFS=$'\x1f' read -r label rdir base <<< $row
-    bash $VAULT_GIT sync $rdir < /dev/null 2>&1 | grep '^vault:' >&2
-  done
-  return 0
+  ws_run $dir $1 $f "${@:3}"
 }
 
 each_cmd() { # KEY [--changed] -- CMD...: run CMD from the top of each repo the order works in, BASE set to that repo's base and $BASE or ${BASE} in CMD replaced by it; a line with no multi-repo type runs it once, its output and exit untouched; else each run is headed with its repo and the worst exit wins
@@ -948,10 +933,6 @@ land_worktree() { # PROJECT WORKTREE DRY DIR MERGED BASE: remove a closed order'
   run_teardown $dir $wt
   # a test the run timed out can leave its child looping after the worktree is gone
   reap_orphans $wt
-  # the vault branch can only tell it landed while the code branch still exists
-  if [[ -f $VAULT_GIT ]]; then
-    bash $VAULT_GIT sync $project < /dev/null 2>&1 | while IFS= read -r l; do [[ $l == vault:* ]] && notice $dir "$l"; done
-  fi
   git -C $project worktree remove --force $wt >/dev/null 2>&1
   git -C $project branch -D $branch >/dev/null 2>&1
   [[ -n $(git -C $project ls-remote --heads origin $branch 2>/dev/null) ]] && git -C $project push -q origin --delete $branch >/dev/null 2>&1

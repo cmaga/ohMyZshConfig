@@ -1,5 +1,0 @@
-exit=0
---- stdout ---
-vault-git: committed <sha> Record what feat-a adds
---- stderr ---
-

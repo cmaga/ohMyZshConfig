@@ -1,6 +1,7 @@
 <!--
 Catering's plan (recipes/catering/high-level-design.md), a high-level design. Written to
-<docs>/high-level-design.md in the catering order's worktree, untracked. For the user or an
+<docs>/high-level-design.md in the catering order's worktree, untracked until polish commits
+it to the project's designs folder. For the user or an
 engineering team to review: plain language, no schemas or code (they belong in
 the implementation plan), as long as a reviewer needs and no longer. Every section earns its
 place: a sentence a reviewer would not act on goes.
@@ -19,6 +20,9 @@ place: a sentence a reviewer would not act on goes.
 -->
 
 # <What is being built> - HLD
+
+<Only when it applies: Supersedes [<earlier design>](<its file>): <which of its
+decisions, or all of it>.>
 
 ## Overview
 

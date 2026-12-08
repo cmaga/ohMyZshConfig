@@ -1,5 +1,0 @@
-exit=3
---- stdout ---
-
---- stderr ---
-probe-pairs: no live note named no-such-note

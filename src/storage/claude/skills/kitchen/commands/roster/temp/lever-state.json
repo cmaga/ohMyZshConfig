@@ -31,11 +31,6 @@
       "kind": "runtime",
       "native": "agents/worker-agent.md effort: (unset)"
     },
-    "vault_scribe_model": {
-      "value": "opus",
-      "kind": "runtime",
-      "native": "agents/vault-scribe-agent.md model:"
-    },
     "research_fanout_model": {
       "value": "sonnet",
       "kind": "skill",

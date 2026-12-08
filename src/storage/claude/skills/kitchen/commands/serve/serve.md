@@ -60,5 +60,5 @@ Each [DISCUSSION] step is one message, and so is a stop in step 2 or a drop you 
 - Write a few plain sentences: no headings, bold, lists, or tables, and no file, table, or function names or numbers unless the step needs them.
 - Say nothing about intake itself, the checks that passed, or the calls you will make yourself.
 - State what the user already decided, in this intake or an earlier one, and ask only about what is still open.
-- Answer a question they ask inside the step it comes up in. A question about why the system works as it does gets the code or vault line behind it.
+- Answer a question they ask inside the step it comes up in. A question about why the system works as it does gets the code or design line behind it.
 - End each message with one question, and end your turn.

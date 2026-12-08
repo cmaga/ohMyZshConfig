@@ -74,13 +74,12 @@ Everything under `src/storage/claude/` is organized as a kitchen (design: `docs/
 | Area | Holds | Pieces |
 |---|---|---|
 | Office | Improving the kitchen itself | `memory-use` rule, `memory-review`, `claude-feature-authoring` |
-| Standards | Rules every cook follows everywhere | `CLAUDE.md`, rules `cli-rules`, `code-quality`, `response-length`, `research-before-recommending`; `deny-busy-loops` hook |
+| Standards | Rules every cook follows everywhere | `CLAUDE.md`, rules `cli-rules`, `code-quality`, `response-length`; `deny-busy-loops` hook |
 | The line | Orders in, PRs out | `kitchen` (server, expo, status, sous chef, the pass, the roster: who cooks on which model) |
 | Recipes | One per kind of work, with shared stations and principles (forked from pstack) | `kitchen/commands/cook/recipes/`, `kitchen/commands/cook/stations/`, `kitchen/dependencies/principles/` |
 | Techniques | Skills a recipe uses that also stand alone | `frontend-design` |
 | Equipment | Connections to outside systems | `ticket-provider` (Jira, Taskei), `git-provider` (GitHub, Bitbucket, CRUX), `playwright-mcp-setup`; `claude-proxy` automation |
 | Brigade | Agents | line cook `worker-agent`, `deepseek-flash-agent`; tasters `taster-agent`, `comment-sicko-agent` |
-| The house | Per project: house rules, verify skill, and the vault as the restaurant's binder | `capture-documentation`, `vault-scribe-agent`, `adr-auditor-agent`, `knowledge-vault-use` rule, `guard-vault-write` hook |
 
 Outside the kitchen: `standup` and the `timesheet` and `timesheet-fill` automations (multi-project Harvest time; what differs per machine, client project names included, lives in `~/.config/harvest/timesheet.toml`, never in this repo: see `harvest-lib.zsh`), the `dashboard-tunnel` and `caffeinate` automations, the `clear-symdocs-claude-md` hook, and the status line.
 
@@ -95,9 +94,9 @@ Machine-specific overrides (intentional): `~/.zshrc.local` and `~/.zshrc.$(hostn
 - **ANSI-C quoting for color codes**: `RED=$'\033[0;31m'`, not `RED='\033[0;31m'` + `echo -e`. `echo -e` behavior differs across shells. See `src/deployment/lib/common.zsh` for the canonical definitions.
 - **Always pass `--no-pager` as a top-level git option** (before the subcommand): `git --no-pager log …`. `git log --no-pager` errors. CLI commands that would invoke a pager will hang the session.
 - Pass single-line strings to CLI commands — multi-line quoted strings get mangled through terminal/shell parsing.
-- **Deploy scripts never delete files.** A retired skill or file stays deployed until the user removes it. Two exceptions: a deployed skill drops files its source no longer has, and a disabled or retired automation is unloaded and its plist, unit and directory removed.
+- **Deploy scripts never delete files.** A retired skill or file stays deployed until the user removes it. Three exceptions: a deployed skill drops files its source no longer has, a disabled or retired automation is unloaded and its plist, unit and directory removed, and a dated TEMPORARY step may remove the files of a retired piece by name.
 - Deploy scripts must remain idempotent. When adding a step, check current state first and no-op if already applied.
-- **Never start a process per item in a loop.** A process start costs ~20ms under Git Bash against ~1ms on macOS/Linux, so a grep per symbol made the vault linter take 15s on an 88-note vault. Batch the work into one awk or git call over every item, and keep loop bodies to builtins. Git for Windows ships GNU grep 3.0, whose `grep -wF` in the C locale also matches inside words (`bc` in `abc`); do word matching in awk instead.
+- **Never start a process per item in a loop.** A process start costs ~20ms under Git Bash against ~1ms on macOS/Linux, so a grep per symbol made a linter take 15s on 88 files. Batch the work into one awk or git call over every item, and keep loop bodies to builtins. Git for Windows ships GNU grep 3.0, whose `grep -wF` in the C locale also matches inside words (`bc` in `abc`); do word matching in awk instead.
 - **Deploy output must be inert if pasted into a shell.** Pasted output once ran line by line and truncated every deployed file through its `name -> path` summary. Print `name: path`, keep `>`, `|`, `;`, `&` and backticks out of printed text, and quiet git commands whose output carries them (diffstats, `-> FETCH_HEAD`).
 - Scripts that are meant to be executed need their exec bit set; `make lint` and `make setup` fix this, but new scripts should be created with `chmod +x`.
 - **The `find | cp` fallback in `06-deploy-claude.zsh` is the supported copy path.** Never propose installing `rsync`, and never treat its absence as a defect — the pipeline deploys with only what a stock Git Bash, macOS, or Linux shell provides, and depending on an extra binary is the thing being avoided. Fix copy defects inside the fallback.

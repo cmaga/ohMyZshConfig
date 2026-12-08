@@ -32,7 +32,7 @@ export GIT_AUTHOR_NAME=harness GIT_AUTHOR_EMAIL=harness@example.invalid
 export GIT_COMMITTER_NAME=harness GIT_COMMITTER_EMAIL=harness@example.invalid
 export KITCHEN_ALIASES=$SB/bin/aliases.zsh KITCHEN_SCRIPT=$KITCHEN FORBIDDEN_LOG=$SB/forbidden.log
 
-mkdir -p $SB/bin $HOME/.claude/skills/ticket-provider/dependencies/scripts $HOME/.claude/skills/capture-documentation/scripts
+mkdir -p $SB/bin $HOME/.claude/skills/ticket-provider/dependencies/scripts
 print -r -- $'[init]\n\tdefaultBranch = main' > $SB/gitconfig
 cp $HERE/stubs/{gh,lsof,aliases.zsh} $SB/bin/
 for t in claude jira bb curl; do cp $HERE/stubs/forbidden $SB/bin/$t; done
@@ -41,7 +41,6 @@ print -r -- $'#!/bin/sh\nprintf "%s\\n" "$*" >> "$CODE_LOG"' > $SB/bin/code
 print -r -- $'#!/bin/sh\nprintf "%s\\n" "$*" >> "$OPEN_LOG"' > $SB/bin/open
 chmod +x $SB/bin/code $SB/bin/open
 cp $HERE/stubs/ticket.zsh $HOME/.claude/skills/ticket-provider/dependencies/scripts/
-cp $HERE/stubs/vault-git.sh $HOME/.claude/skills/capture-documentation/scripts/
 
 # one seeded origin, copied per case
 git init -q --bare $SB/tmpl.git
@@ -72,7 +71,7 @@ fresh() {
   local t
   for t in ${HERE:h:h}/multi-repo/*/tests/stubs/*(N:t); do cp $HERE/stubs/forbidden $SB/bin/$t; done
   export KITCHEN_BOOK=$CASE/book OC_CALLS=$CASE/oc.calls OC_MODE=$CASE/oc.mode GH_STATE=$CASE/gh
-  export TICKET_LOG=$CASE/ticket.log VAULT_LOG=$CASE/vault.log CODE_LOG=$CASE/code.log OPEN_LOG=$CASE/open.log VICTIM_FILE=$CASE/victim.pid
+  export TICKET_LOG=$CASE/ticket.log CODE_LOG=$CASE/code.log OPEN_LOG=$CASE/open.log VICTIM_FILE=$CASE/victim.pid
 }
 
 k() { ( cd $PROJ && zsh $KITCHEN "$@" ) }
@@ -603,7 +602,6 @@ a_merged_pr_closes_the_order_and_clears_its_worktree() {
   has "$(<$TICKET_LOG)" "move A merged" 'ticket moved with the merged moment'
   lacks "$(<$TICKET_LOG)" 'Merged:' 'the move posts no comment'
   isyes "[[ ! -d $(wt A) ]]" 'worktree removed'
-  isyes "[[ -f $VAULT_LOG ]]" 'vault synced before removal'
 }
 
 a_closed_pr_drops_the_order() {

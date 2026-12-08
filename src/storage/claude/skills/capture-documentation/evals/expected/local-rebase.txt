@@ -1,5 +1,0 @@
-exit=0
---- stdout ---
-vault: merged vault branch feat-b; its code has landed
---- stderr ---
-

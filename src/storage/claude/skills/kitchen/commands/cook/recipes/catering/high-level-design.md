@@ -6,7 +6,7 @@ Turns a ticket into a high level design (HLD) using the [high level design templ
 
 ## Rules
 
-- Keep out of version control
+- Keep it out of version control until [polish](polish.md) commits it.
 
 ## Steps
 

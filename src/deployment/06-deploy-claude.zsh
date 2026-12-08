@@ -250,6 +250,29 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
                 echo '{}' > "$SETTINGS_DEST"
             fi
 
+            # TEMPORARY, added 2026-12-08: the knowledge vault and the
+            # research-before-recommending rule were retired. The merge below keeps
+            # entries the source dropped, so this strips the vault's three hooks
+            # where an earlier deploy merged them, then removes the retired files,
+            # which deploys otherwise leave in place. By February 2027 every machine
+            # should have deployed past it; delete it then.
+            retired_hooks='guard-vault-write\.sh|capture-documentation/scripts/vault-'
+            if jq -e --arg re "$retired_hooks" '[.hooks // {} | .[][] | .hooks[]?.command // "" | test($re)] | any' "$SETTINGS_DEST" >/dev/null 2>&1; then
+                jq --arg re "$retired_hooks" '.hooks |= (map_values(map(.hooks |= map(select((.command // "") | test($re) | not)))
+                        | map(select(.hooks | length > 0)))
+                    | with_entries(select(.value | length > 0)))' \
+                    "$SETTINGS_DEST" > "${SETTINGS_DEST}.tmp" \
+                    && mv "${SETTINGS_DEST}.tmp" "$SETTINGS_DEST" \
+                    || error "Failed to strip the retired vault hooks from settings.json"
+                print_status "success" "Removed the retired knowledge vault hooks from $SETTINGS_DEST"
+            fi
+            for retired in "$CLAUDE_SKILLS_DEST/capture-documentation" "$CLAUDE_AGENTS_DEST/vault-scribe-agent.md" \
+                "$CLAUDE_AGENTS_DEST/adr-auditor-agent.md" "$CLAUDE_DIR/hooks/guard-vault-write.sh" \
+                "$CLAUDE_DIR/rules/knowledge-vault-use.md" "$CLAUDE_DIR/rules/research-before-recommending.md"; do
+                [ -e "$retired" ] || continue
+                rm -rf "${retired:?}" && print_status "success" "Removed the retired $retired"
+            done
+
             # Substitute $HOME in hook command paths at deploy time so the
             # deployed settings.json has absolute paths and does not depend
             # on Claude Code shell-expanding variables at hook invocation.
