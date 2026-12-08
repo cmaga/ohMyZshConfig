@@ -379,6 +379,12 @@ proc_table() { # one ps snapshot into PROC_PARENT, PROC_NAME and PROC_ARGS by pi
   return 0
 }
 
+holds() { # PID: true while PID is a process that can hold an order, a Claude session or the subshell tick starts one in (a fork of this script); the OS gives a freed pid to any other process, and on Linux kill also answers for a thread id, which ps never lists. Where ps cannot list processes, kill alone judges
+  kill -0 $1 2>/dev/null || return 1
+  (( $#PROC_ARGS )) || return 0
+  [[ ${PROC_NAME[$1]:-} == claude || ${PROC_ARGS[$1]:-} == *kitchen.zsh* ]]
+}
+
 user_held() { # ORDER-FILE: true when a session the user started holds the order: not an auto order's cook session, nor a follow-up or verify; a skeleton, or an order held for the user's calls, is always the user's
   jq -r '((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook"' $1
 }
@@ -391,10 +397,10 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   while (( p > 1 )) && [[ -n ${PROC_PARENT[$p]:-} ]]; do chain+=($p); p=$PROC_PARENT[$p]; done
   # a fired session holds the order while its claude lives, as reap judges it
   local sid=$(jq -r '.session // ""' $f) user=$(user_held $f)
-  if (( pid > 0 )) && ! kill -0 $pid 2>/dev/null && [[ $user != true && -n $sid ]]; then
+  if (( pid > 0 )) && ! holds $pid && [[ $user != true && -n $sid ]]; then
     pid=${${(k)PROC_ARGS[(R)*--(session-id|resume) $sid*]}[1]:-0}
   fi
-  if (( pid > 0 )) && kill -0 $pid 2>/dev/null; then
+  if (( pid > 0 )) && holds $pid; then
     if (( ${chain[(Ie)$pid]} )); then
       [[ $user != true || $st == cooking ]] && { print -- ok; return 0; }
     else
@@ -1183,7 +1189,7 @@ reap() { # SLUG: settle every session that ended since the last pass; stop one p
   while IFS=$'\x1f' read -r key st pid phase user logf pr recipe started sid from limit handed touched stopat stallmin verified; do
     # a fired session lives while its claude does, even after the subshell that started it is gone
     live=(); alive=0
-    kill -0 $pid 2>/dev/null && live=($pid)
+    holds $pid && live=($pid)
     [[ $user != true && $sid != - ]] && live+=( ${(k)PROC_ARGS[(R)*--(session-id|resume) $sid*]} )
     (( $#live )) && alive=1
     if (( alive )); then

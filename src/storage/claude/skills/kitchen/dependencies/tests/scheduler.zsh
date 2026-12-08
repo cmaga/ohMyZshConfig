@@ -97,6 +97,16 @@ wait_dead() { # KEY: until the order's session process is gone
 }
 alive() { kill -0 $1 2>/dev/null }
 victim() { ( sleep 60 < /dev/null > /dev/null 2>&1 & print $! > $VICTIM_FILE ) } # a process whose parent is gone, as a terminal session's claude is once its shell reaps it
+thread_victim() { # the id of a thread that is no process: Linux's kill answers for it, and ps lists only the process it belongs to
+  ( python3 -I -c 'import threading, time
+t = threading.Thread(target=time.sleep, args=(60,))
+t.start()
+print(t.native_id, flush=True)
+t.join()' < /dev/null > $VICTIM_FILE 2>/dev/null & )
+  local i
+  for i in {1..100}; do [[ -s $VICTIM_FILE ]] && return 0; nap; done
+  return 1
+}
 
 mkline() { # [field=value...]
   k line add $PROJ > /dev/null
@@ -204,6 +214,46 @@ claim_is_refused_while_another_live_session_holds_the_order() {
   OUT=$(k order claim A 2>&1); RC=$?
   eq $RC 1 'exit code'
   has "$OUT" 'being worked by another session' 'refusal'
+}
+
+claim_ignores_a_recorded_pid_the_os_reused_for_another_process() {
+  mkline; mkorder A mode=co-write status=cooking phase=cook > /dev/null
+  victim; k order set A pid=$(<$VICTIM_FILE) > /dev/null
+  spawn_claimer A $CASE/h1
+  eq "$(<$CASE/h1)" $'ok\n0' 'claim output'
+  eq "$(ord A pid)" $CLAIMER 'pid is the new holder'
+}
+
+claim_ignores_a_recorded_pid_that_is_now_a_thread_id() {
+  [[ $OSTYPE == linux* ]] || return 0
+  mkline; mkorder A mode=co-write status=cooking phase=cook > /dev/null
+  thread_victim; local t=$(<$VICTIM_FILE)
+  isyes "alive $t" 'kill answers for the thread id'
+  k order set A pid=$t > /dev/null
+  spawn_claimer A $CASE/h1
+  eq "$(<$CASE/h1)" $'ok\n0' 'claim output'
+  eq "$(ord A pid)" $CLAIMER 'pid is the new holder'
+}
+
+a_reused_pid_does_not_hold_a_users_order_for_the_scheduler() {
+  mkline max_cooking=0; mkorder A mode=co-write status=cooking phase=cook > /dev/null
+  victim; local v=$(<$VICTIM_FILE)
+  k order set A pid=$v > /dev/null
+  tick
+  eq "$(ord A status)" ready status
+  eq "$(ord A pid)" 0 pid
+  isyes "alive $v" 'the unrelated process is left alone'
+}
+
+the_scheduler_never_signals_an_unrelated_process_at_a_recorded_pid() {
+  mkline 'max_minutes={"cook":1}' 'stall_minutes={"cook":0}' max_cooking=0; mkorder A status=cooking phase=cook > /dev/null
+  victim; local v=$(<$VICTIM_FILE)
+  k order set A pid=$v started=$(( EPOCHSECONDS - 120 )) > /dev/null
+  tick
+  lacks "$OUT" 'sent' 'no signal'
+  isyes "alive $v" 'the unrelated process is left alone'
+  eq "$(ord A status)" ready status
+  eq "$(ord A pid)" 0 pid
 }
 
 claim_records_the_session() {
