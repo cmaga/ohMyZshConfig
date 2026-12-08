@@ -24,7 +24,7 @@ Then run once per distinct `## Skill: <name>` found in any `~/.claude/projects/*
 4. **Group by cause, not by wording.** Two lessons naming different files are one group when the same missing sentence produced both, and the same cause filed in two projects is one group. For each group, count sightings — each lesson's `Date` is one, and every date on its `Recurrences:` line is another — and note their spread in time.
 5. **Rule each group.** A lesson marked `Declined:` stays out of the groups unless it has a recurrence dated after the decline.
    - **Defect** — the text is wrong, missing, or contradicts itself elsewhere, with three or more sightings.
-   - **Anecdote** — fewer than three sightings. Leave it exactly where it is, unmentioned. It resolves by never recurring, and deleting it destroys the evidence its next sighting would need.
+   - **Anecdote** — fewer than three sightings. Leave it exactly where it is, unmentioned, until the sweep expires it (Part 3 step 1). It resolves by never recurring, and deleting it sooner destroys the evidence its next sighting would need.
    - **Not the skill** — the run misread text that was clear, or the friction was really the code. Propose deleting it, unless its **How to apply** still prevents something.
 6. **Present the groups before drafting anything**, defects first, then not-the-skill groups and shipped resolutions, one line each: what recurs, how many times, and the change you would make. The user picks.
 7. **Read the surrounding text before writing a word of the fix.** A rule that already exists is a fix that did not take — the most important thing a review can find. A second copy of it elsewhere makes the skill worse; the defect is where the rule sits. Verify the lesson's claim against the file as it stands now — lessons age, and the sentence may already have changed.
@@ -55,7 +55,7 @@ Then run once per distinct `## Skill: <name>` found in any `~/.claude/projects/*
 
 Every review ends here. Say what the sweep will delete and merge, one line each, and apply it on the user's word.
 
-1. **Delete what shipped during the run.** A lesson or entry marked `Resolved:` whose change is now deployed goes, as in Part 1 step 3.
+1. **Delete what shipped during the run, and what expired.** A lesson or entry marked `Resolved:` whose change is now deployed goes, as in Part 1 step 3. So does a skill lesson Part 1 read that was seen once, its `Date` more than 30 days before today and its `Recurrences:` line empty, unless it is marked `Resolved:` or `Declined:`: it resolved by never recurring.
 2. **Rebuild the index.** One entry per `MEMORY.md` line, each with a short hook, under the heading it belongs to, skill sections on top. No file is linked twice. Check each hook against its topic file and fix one that has gone stale.
 3. **Stay under the read limit.** Keep `MEMORY.md` under 140 lines and well under 25 KB. When it is over, merge topic files that share a theme into one, each original kept whole under its own heading, and repoint `[[links]]` to the merged name. Never drop a fact to fit.
 4. **Leave it consistent:** every line points at a file that exists, and every topic file has a line.
