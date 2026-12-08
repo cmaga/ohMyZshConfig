@@ -17,6 +17,7 @@
 #   kitchen [status]                         this project: what waits on the user, what is ready to start, what happened since the last look
 #   kitchen review KEY|NUMBER [--line]       open the order's build session in this terminal to review its PR; --line prints the command instead
 #   kitchen signoff KEY ANSWER...            bring a dropped order back
+#   kitchen pickup SESSION                   what that session reloads and claims after a summary or a resume, for the kitchen-pickup hook; nothing when it holds no cooking order
 #   kitchen modes                            the modes this project has unlocked
 #   kitchen overrides                        this project's orders that carry a mode_override, oldest first
 #   kitchen share                            how many of this project's orders made ready in the last 14 days are co-write
@@ -478,6 +479,17 @@ transcript() { # KEY [--conversation]: path of the transcript of the last sessio
        | gsub("\\A\\s+|\\s+\\z"; "")) as $say
     | select($say != "" and ($say | startswith("<task-notification") | not))
     | "### \(if $who == "user" then "user" else "session" end)\n\($say)\n"' $t[1]
+}
+
+pickup() { # SESSION: after a summary or a resume, what the session must do to work its cooking orders again; nothing when it holds none
+  local -a f=( $BOOK/*/orders/*.json(N) )
+  (( $#f )) || return 0
+  # an order written before orders recorded their session carries only the session that built it
+  local held=$(jq -r --arg s ${1:?SESSION} 'select(.status == "cooking" and (.session // .builder) == $s)
+    | "  \(.key): \(.mode // "co-write") \(.recipe // "order"), last step: \(.step // "none recorded")"' $f)
+  [[ -n $held ]] || return 0
+  print -r -- "Kitchen: this session holds these cooking orders, and the summary or resume dropped the kitchen skill and their claims. Before anything else, invoke the kitchen skill with cook KEY for the order you were working, and follow cook from Before starting: it claims the order again and resumes after its step. Claim each other order listed with kitchen.zsh order claim KEY. This conversation's summary stands for its earlier part; read no transcript of this session."
+  print -r -- $held
 }
 
 # --- the user's queue ---------------------------------------------------------
@@ -1331,6 +1343,7 @@ case ${1:-status} in
   stage) shift; stage "$@" ;;
   filed) shift; filed "$@" ;;
   signoff) shift; signoff "$@" ;;
+  pickup) shift; pickup "$@" ;;
   line) shift; line_cmd "$@" ;;
   order) shift; order_cmd "$@" ;;
   decide) shift; decide "$@" ;;

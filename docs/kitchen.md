@@ -546,6 +546,7 @@ The floor plan in the repo's `CLAUDE.md` places every skill, agent, rule, and ho
 | `commands/reflect/reflect.md`, `commands/reflect/` | `/kitchen reflect`: three reviewers mine the session for lessons; the kitchen rows you pick are edited and left uncommitted for your review, and the rest route per Defects and lessons. pstack's manual `/reflect`; a station until 2026-11-03 |
 | `commands/fire/fire.md` | `/kitchen fire`: a production incident worked with you, root cause to mitigation, each step on your go; the long-term fix and any remedy leave as tickets for the line. `open` asks for the project's `## Production` facts |
 | `agents/taster-agent.md` | One narrow judgment checker |
+| `hooks/kitchen-pickup.sh` | A `SessionStart` hook on `compact` and `resume`: a summary drops the kitchen skill from the context, carried through one summary at most and cut to 20,000 characters, and a resume leaves the order's claim on a process that is gone. It prints `kitchen.zsh pickup <session id>`: the cooking orders the session holds, by the session the order last recorded, and the instruction to reload the skill with `cook <KEY>` and claim each again |
 | `dependencies/tests/scheduler.zsh` | The stub harness: the scheduler script against fake `oc`, `gh`, `code`, `open`, and tracker, in a throwaway sandbox |
 | `agents/worker-agent.md`, `agents/comment-sicko-agent.md` | The line cook, pstack's poteto-agent: reads `SKILL.md` before work; and the comment hater the no-comments station spawns |
 

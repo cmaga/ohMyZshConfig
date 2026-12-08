@@ -218,6 +218,22 @@ claim_records_the_session() {
   eq "$(ord A session)" sess-A session
 }
 
+pickup_names_only_the_cooking_orders_the_session_holds() {
+  mkline; mkorder A mode=co-write > /dev/null; mkorder B mode=co-write > /dev/null; mkorder C mode=co-write > /dev/null; mkorder D > /dev/null
+  spawn_claimer A $CASE/h1
+  k order set A 'step=skeleton approved' > /dev/null
+  jqedit B '.status = "cooking" | .session = null | .builder = "sess-A"'
+  jqedit C '.status = "pr-open" | .session = "sess-A"'
+  jqedit D '.status = "cooking" | .session = "sess-D" | .builder = "sess-A"'
+  OUT=$(k pickup sess-A 2>&1)
+  has "$OUT" 'invoke the kitchen skill with cook KEY' 'instruction'
+  has "$OUT" '  A: co-write feature, last step: skeleton approved' 'the order it claimed, with its step'
+  has "$OUT" '  B: co-write feature, last step: none recorded' 'an order from before sessions were recorded, by its builder'
+  lacks "$OUT" '  C:' 'an order no longer cooking'
+  lacks "$OUT" '  D:' 'an order another session wrote since'
+  eq "$(k pickup sess-X 2>&1)" '' 'a session holding nothing'
+}
+
 claiming_an_auto_order_from_a_user_session_makes_it_guided_for_good() {
   mkline; mkorder A > /dev/null; mkorder W mode=co-write > /dev/null
   spawn_claimer A $CASE/h1

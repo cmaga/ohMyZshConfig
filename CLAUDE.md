@@ -75,7 +75,7 @@ Everything under `src/storage/claude/` is organized as a kitchen (design: `docs/
 |---|---|---|
 | Office | Improving the kitchen itself | `memory-use` rule, `memory-review`, `claude-feature-authoring` |
 | Standards | Rules every cook follows everywhere | `CLAUDE.md`, rules `cli-rules`, `code-quality`, `response-length`; `deny-busy-loops` hook |
-| The line | Orders in, PRs out | `kitchen` (server, expo, status, sous chef, the pass, the roster: who cooks on which model) |
+| The line | Orders in, PRs out | `kitchen` (server, expo, status, sous chef, the pass, the roster: who cooks on which model); `kitchen-pickup` hook |
 | Recipes | One per kind of work, with shared stations and principles (forked from pstack) | `kitchen/commands/cook/recipes/`, `kitchen/commands/cook/stations/`, `kitchen/dependencies/principles/` |
 | Techniques | Skills a recipe uses that also stand alone | `frontend-design` |
 | Equipment | Connections to outside systems | `ticket-provider` (Jira, Taskei), `git-provider` (GitHub, Bitbucket, CRUX), `playwright-mcp-setup`; `claude-proxy` automation |
