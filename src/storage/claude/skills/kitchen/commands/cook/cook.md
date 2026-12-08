@@ -11,11 +11,17 @@ Work enters only through the user.
 - `next co-write` or `next guided`: `kitchen.zsh order next <mode>` prints the key of this project's oldest ready order of that mode, by when it became ready. It fails when none waits: say so, and offer `take <KEY>`. Otherwise carry on from Before starting with that key.
 - `cook new <task in words>` ("new take: add a --dry-run flag") is work with no ticket yet, a question included. Before any other work, file one through the `ticket-provider` skill, its summary and description in the user's words, then run intake on its key: a ticket you just filed is as unchecked as any other.
 
+## The goal line
+
+Only an `auto` order runs under a goal. When the user takes one in their own session, hand them its goal line right after the claim, end the message with it, and end your turn. Once they paste it, run the order as the scheduler would: never wait for them, and hold a design call that is theirs per [the chef's table](stations/chefs-table.md#when-the-user-is-not-here). A `co-write` or `guided` order never gets a goal line. Write it from the order's intent and done-when, in plain words, on this pattern:
+
+`/goal <KEY>: <what> is changed to <the new behavior> instead of <the old>, verified by <each done-when check, in a few words>. Done when that is verified and the order rests (merged, or waiting on the user), or when the last messages stop to discuss an immediate problem in the kitchen skill.`
+
 ## Before starting
 
 1. **Claim the order**: `kitchen.zsh order claim <KEY>`, then `kitchen.zsh order get <KEY>`. The user is here only when the `phase` is `cook` and the `mode` is not `auto`, or the order's `stage` is `skeleton` or `calls` (Who is in the session in SKILL.md).
    - A refused claim says why: another session holds the order, or it was dropped. Tell the user if they are here, and stop.
-   - Claiming an `auto` order from the user's session sets it to `guided` for good, except at the `skeleton` or `calls` stage.
+   - Claiming an `auto` order from the user's session keeps it `auto`, and the user holds it, so the scheduler never stops it: hand them its goal line per The goal line. Claiming one at `pr-open`, to change its PR, sets it to `guided` for good, except at the `skeleton` or `calls` stage.
 2. **Claiming set the status to `cooking` and the `phase` to `cook`; `claimed_from` keeps the status before.** A co-write order follows its recipe, writing its code the co-write way, except a `catering` order, which has no mode, and a catering deployment, which gets there from its skeleton.
 3. **Read the order**: intent, done-when, mode, review flag, recipe, any `steps`, and the `answer` the user gave at intake, which binds you. Re-read the ticket with the `ticket-provider` skill; a change since intake that moves the intent is a call for the user when they are here, and in `auto` you build the intent as decided and say in the PR what changed on the ticket. When the order has a `retry_cause`, the last session stopped for that reason: `context` means it ran out of room, so keep your own context small this time by handing each remaining step to a fresh `worker-agent` and keeping only its report; `stuck` or `tool` means it ran on another model and you are the replacement.
 4. **Enter the order's worktree.** The base branch is what `kitchen.zsh order base <KEY>` prints. If `.claude/worktrees/<KEY>` exists, `EnterWorktree` with that `path`: this is a pickup. Otherwise `EnterWorktree` with `name: <KEY>`; it branches from the default branch, so then `git fetch origin <base>` and `git reset --hard origin/<base>`. Inside the worktree git reaches nothing outside it; when a command is refused for that reason, write it to a scratchpad script and run that by absolute path.

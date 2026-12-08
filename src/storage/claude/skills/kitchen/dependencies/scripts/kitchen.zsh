@@ -30,7 +30,7 @@
 #   kitchen order part KEY [field=value...]  create the next order on KEY's ticket T in this project, T-<n>, after the previous part unless after= is given; prints its key
 #   kitchen order ticket KEY                 the tracker ticket the order works under: its ticket field, else its epic, else its key
 #   kitchen order set KEY field=value...     update fields
-#   kitchen order claim KEY                  mark the order as worked by this session; refused while another holds it; an auto order becomes guided, except at the skeleton or calls stage
+#   kitchen order claim KEY                  mark the order as worked by this session; refused while another holds it; a session the user started holds it as theirs, and an auto order it takes back from pr-open becomes guided, except at the skeleton or calls stage
 #   kitchen order next MODE                  key of the project's oldest ready order of that mode (co-write or guided)
 #   kitchen order base KEY|-                 the branch the order's work starts from and merges into; - for this repo's
 #   kitchen order pr KEY URL                 record the PR and hand it to the scheduler
@@ -385,8 +385,8 @@ holds() { # PID: true while PID is a process that can hold an order, a Claude se
   [[ ${PROC_NAME[$1]:-} == claude || ${PROC_ARGS[$1]:-} == *kitchen.zsh* ]]
 }
 
-user_held() { # ORDER-FILE: true when a session the user started holds the order: not an auto order's cook session, nor a follow-up or verify; a skeleton, or an order held for the user's calls, is always the user's
-  jq -r '((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook"' $1
+user_held() { # ORDER-FILE: true when a session the user started holds the order: not the scheduler's cook session on an auto order, nor a follow-up or verify; a skeleton, an order held for the user's calls, or an auto order the user took in their own session is always the user's
+  jq -r '((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls" or .held_by == "user") and .phase == "cook"' $1
 }
 
 claim() { # KEY: mark the order as worked by the Claude session this runs in
@@ -421,8 +421,10 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   # the first session to work an order is the one kitchen review opens later
   local -a mine=()
   [[ -z $(jq -r '.builder // ""' $f) && -n ${CLAUDE_CODE_SESSION_ID:-} ]] && mine=(builder=$CLAUDE_CODE_SESSION_ID)
-  # a skeleton, or an order held for the user's calls, is the user's whatever its mode, and the order keeps its mode for the build
-  [[ $(jq -r '.mode // ""' $f) == auto && $(jq -r '.stage // ""' $f) != (skeleton|calls) ]] && mine+=(mode=guided)
+  # only a session the scheduler did not fire gets here, so the user holds the order and the scheduler never stops it; an auto order keeps its mode and runs under the goal line the user pastes
+  mine+=(held_by=user)
+  # the user taking back an auto order's PR to change it makes it guided; a skeleton, or an order held for the user's calls, keeps its mode for the build
+  [[ $st == pr-open && $(jq -r '.mode // ""' $f) == auto && $(jq -r '.stage // ""' $f) != (skeleton|calls) ]] && mine+=(mode=guided)
   MODE_FORCE=1 order_set $1 status=cooking phase=cook pid=$own started=$EPOCHSECONDS "claimed_from=$st" $mine
   print -- ok
 }
@@ -1058,7 +1060,7 @@ fire() { # SLUG KEY PHASE STATUS DRY: start a headless session for an order
   esac
   # print mode stops background agents 10 minutes after the main loop goes idle; reap() is the limit instead
   ( cd $project && source $ALIASES && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 oc -p "/goal Run /kitchen $cmd $key and follow it to its end. The goal is met when $met, or when its claim of $key was refused." $sess $extra < /dev/null ) > $logf 2>&1 &!
-  order_set $key status=$st pid=$! phase=$phase "log=$logf" "session=$sid" started=$EPOCHSECONDS stop_cause= stop_at=0 $builder
+  order_set $key status=$st pid=$! phase=$phase "log=$logf" "session=$sid" started=$EPOCHSECONDS stop_cause= stop_at=0 held_by= $builder
   log "$slug: $phase $key"
 }
 
@@ -1182,7 +1184,7 @@ reap() { # SLUG: settle every session that ended since the last pass; stop one p
   local -a live
   proc_table
   orders_json $slug | jq -r --arg us $'\x1f' --argjson lim "$lim" --argjson stall "$stall" '.[] | select(.pid > 0)
-      | [.key, .status, (.pid|tostring), (.phase // "-"), ((((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls") and .phase == "cook")|tostring), (.log // "-"), (if (.pr // "") == "" then "-" else .pr end),
+      | [.key, .status, (.pid|tostring), (.phase // "-"), ((((.mode // "co-write") != "auto" or .stage == "skeleton" or .stage == "calls" or .held_by == "user") and .phase == "cook")|tostring), (.log // "-"), (if (.pr // "") == "" then "-" else .pr end),
          (.recipe // "-"), ((.started // 0)|tostring), (.session // "-"), (.claimed_from // "-"),
          (($lim[.phase // ""] // 0)|tostring), ((.handed // 0)|tostring), ((.touched // 0)|tostring),
          ((.stop_at // 0)|tostring), (($stall[.phase // ""] // 0)|tostring), ((.verified_at // 0)|tostring)] | join($us)' |

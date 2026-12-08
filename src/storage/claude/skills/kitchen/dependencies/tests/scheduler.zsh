@@ -284,16 +284,25 @@ pickup_names_only_the_cooking_orders_the_session_holds() {
   eq "$(k pickup sess-X 2>&1)" '' 'a session holding nothing'
 }
 
-claiming_an_auto_order_from_a_user_session_makes_it_guided_for_good() {
-  mkline; mkorder A > /dev/null; mkorder W mode=co-write > /dev/null
+claiming_an_auto_order_from_a_user_session_keeps_it_auto_and_the_users() {
+  mkline max_cooking=0; mkorder A > /dev/null; mkorder W mode=co-write > /dev/null
   spawn_claimer A $CASE/h1
-  eq "$(ord A mode)" guided 'auto order claimed by the user'
+  eq "$(ord A mode)" auto 'auto order claimed by the user'
+  eq "$(ord A held_by)" user 'held by the user'
   stop_claimer
   tick
   eq "$(ord A status)" ready 'released'
-  eq "$(ord A mode)" guided 'stays guided'
+  eq "$(ord A mode)" auto 'stays auto'
   spawn_claimer W $CASE/h2
   eq "$(ord W mode)" co-write 'a co-write order stays co-write'
+}
+
+taking_back_an_auto_orders_pr_makes_it_guided() {
+  mkline; mkorder A status=pr-open phase=follow > /dev/null
+  spawn_claimer A $CASE/h1
+  eq "$(<$CASE/h1)" $'ok\n0' 'claim output'
+  eq "$(ord A mode)" guided 'auto order taken back from its PR'
+  stop_claimer
 }
 
 claim_is_released_when_the_holder_dies() {
