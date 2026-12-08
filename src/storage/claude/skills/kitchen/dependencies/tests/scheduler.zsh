@@ -1763,6 +1763,21 @@ the_mutation_sweep_takes_the_rules_kitchen_rules_names_over_the_base_branchs_own
   has "$OUT" 'not swept: src/a.js' 'with KITCHEN_RULES unset the base branch'"'"'s copy holds'
 }
 
+the_mutation_sweep_times_its_baseline_and_says_how_it_failed() {
+  mkwt A; wtcommit A src/a.py 'x = 1'
+  local sweep=${KITCHEN:h}/mutation-sweep.py log
+  OUT=$( cd $(wt A) && python3 -I $sweep --test-cmd true origin/main 2>&1 )
+  has "$OUT" 'baseline passed in 0s; each mutant may take 60s' 'a quick baseline sets the floor as the limit'
+  OUT=$( cd $(wt A) && python3 -I $sweep --test-cmd true --timeout 7 origin/main 2>&1 )
+  has "$OUT" 'each mutant may take 7s' '--timeout overrides it'
+  OUT=$( cd $(wt A) && python3 -I $sweep --test-cmd "sh -c 'echo boom; exit 3'" origin/main 2>&1 )
+  has "$OUT" 'the tests fail unmutated (exit 3)' 'a failing baseline says it failed'
+  log=${${OUT##*output in }%%$'\n'*}
+  eq "$(<$log)" boom 'and keeps its output'
+  OUT=$( cd $(wt A) && python3 -I $sweep --test-cmd 'sleep 5' --baseline-timeout 1 origin/main 2>&1 )
+  has "$OUT" 'the tests run past --baseline-timeout 1s unmutated' 'a slow baseline says it timed out'
+}
+
 a_typed_orders_gate_protocol_runs_over_every_repo_against_its_own_base() {
   fakews; wsorder A; wswt A
   wscommit A A src/a.txt two; wscommit A B src/b.txt two

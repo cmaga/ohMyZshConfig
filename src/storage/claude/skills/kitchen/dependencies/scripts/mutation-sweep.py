@@ -2,7 +2,7 @@
 """Mutate the lines a branch changed and list every mutant its contract tests do not kill.
 
 Usage: mutation-sweep.py <base-ref> [--since COMMIT] [--paths P...] [--max-per-line N]
-                         [--test-cmd CMD] [--timeout S] [--out FILE] [--list]
+                         [--test-cmd CMD] [--timeout S] [--baseline-timeout S] [--out FILE] [--list]
 
 Run from the root of the repository under test, on a clean committed HEAD. Mutates the
 lines HEAD changed since the merge base with <base-ref>, in Python and shell source,
@@ -21,8 +21,12 @@ negation, constant, jump (continue/break), swallow (shell `|| fail*`, `|| exit` 
 Tests: the Contract-Run trailer of the latest test(contract): commit in the range, narrowed
 per file to the Contract-Files whose text names it, and checked green unmutated once.
 Leading `export`, `;` and NAME=value words of that command set its environment, as in a shell.
+The unmutated run is timed under --baseline-timeout; when it fails or runs past it, the sweep
+stops and says which, naming the file that holds the run's output. Each mutant's run may take
+--timeout seconds, by default three times its unmutated run and at least 60; a mutant still
+running then counts as timed out.
 Stryker runs the same command through its command runner and checks it green itself; the
-arid skips, --max-per-line, and --timeout above apply only to built-in mutants, and Stryker
+arid skips, --max-per-line, and both timeouts apply only to built-in mutants, and Stryker
 keeps its own per-mutant timeout.
 """
 
@@ -57,6 +61,7 @@ SIMPLE_STMTS = (
     ast.Raise, ast.Assert, ast.Delete, ast.Global, ast.Nonlocal,
 )  # fmt: skip
 LOG_NAMES = {"_log", "log", "logger", "logging"}
+LIMIT_FACTOR, LIMIT_FLOOR = 3, 60  # a mutant's run may take this many times its unmutated run, in seconds at least
 SH_KEYWORDS = (
     "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done",
     "case", "esac", "function", "{", "}", "(", ")", ";;", "in",
@@ -525,11 +530,11 @@ def shell_assignment(word):
     return name, value
 
 
-def run_tests(args, timeout):
+def run_tests(args, timeout, out=subprocess.DEVNULL):
     # A stale .pyc from a same-size mutant written in the same second would run the wrong code.
     env, argv = split_env(args)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    p = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
+    p = subprocess.Popen(argv, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, env=env)
     try:
         return p.wait(timeout)
     except subprocess.TimeoutExpired:
@@ -537,6 +542,21 @@ def run_tests(args, timeout):
     finally:
         # A mutant can leave a child running after the tests exit, still in the run's group.
         kill(p)
+
+
+def baseline(args, limit):
+    """The seconds the unmutated run takes; raises when it fails or runs past the limit, keeping its output."""
+    fd, log = tempfile.mkstemp(prefix="mutation-sweep-baseline-", suffix=".log")
+    t0 = time.monotonic()
+    with os.fdopen(fd, "w") as out:
+        rc = run_tests(args, limit, out)
+    took = time.monotonic() - t0
+    if rc is None:
+        raise SweepError(f"the tests run past --baseline-timeout {limit}s unmutated: {shlex.join(args)}; output in {log}")
+    if rc:
+        raise SweepError(f"the tests fail unmutated (exit {rc}) after {took:.0f}s: {shlex.join(args)}; output in {log}")
+    os.unlink(log)
+    return took
 
 
 def kill(p):
@@ -641,7 +661,8 @@ def main():
     ap.add_argument("--paths", nargs="+", help="limit to these files or directories")
     ap.add_argument("--max-per-line", type=int, default=2)
     ap.add_argument("--test-cmd", help="test command; {files} becomes the narrowed Contract-Files")
-    ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--timeout", type=int, help="seconds each mutant's run may take; default three times its unmutated run, at least 60")
+    ap.add_argument("--baseline-timeout", type=int, default=3600, help="seconds the unmutated run may take (default 3600)")
     ap.add_argument("--out", help="also write the result as JSON")
     ap.add_argument("--list", action="store_true", help="print the mutants and the test runs they need; run nothing")
     opts = ap.parse_args()
@@ -693,21 +714,21 @@ def main():
 
     signal.signal(signal.SIGTERM, on_term)
     signal.signal(signal.SIGHUP, on_term)
-    results, checked = [], set()
+    results, limits = [], {}
     try:
         for i, m in enumerate(mutants, 1):
             args = commands[m.path]
-            if tuple(args) not in checked:
+            if tuple(args) not in limits:
                 print(f"baseline: {shlex.join(args)}", file=sys.stderr)
-                if run_tests(args, opts.timeout) != 0:
-                    raise SweepError(f"the tests fail or time out unmutated: {shlex.join(args)}")
-                checked.add(tuple(args))
+                took = baseline(args, opts.baseline_timeout)
+                limits[tuple(args)] = opts.timeout or max(LIMIT_FLOOR, round(LIMIT_FACTOR * took))
+                print(f"baseline passed in {took:.0f}s; each mutant may take {limits[tuple(args)]}s", file=sys.stderr)
             target = Path(m.path)
             original = target.read_bytes()
             t0 = time.monotonic()
             try:
                 target.write_bytes(m.text.encode())
-                rc = run_tests(args, opts.timeout)
+                rc = run_tests(args, limits[tuple(args)])
             finally:
                 target.write_bytes(original)
             status = "timeout" if rc is None else "survived" if rc == 0 else "killed"
