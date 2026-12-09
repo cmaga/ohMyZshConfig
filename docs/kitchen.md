@@ -368,7 +368,7 @@ The planning stages and the skeleton run with you. The bodies, phase 2 on, run i
 
 Nothing is documented until the last deployment merges, so no document describes code still changing. Polish starts in the session that confirms the last deployment merged, with you there and no command to type, and runs without a goal. Then:
 
-1. **The design is committed.** The HLD is brought in line with what shipped, from the final implementation plan and the decisions the deployments logged, and committed to the designs folder the project's `CLAUDE.md` names, as the record of why the system was built as it was. The project's own doc requirements are met in the same PR. Both documents are attached to the epic for the record.
+1. **The design is committed.** The HLD is brought in line with what shipped, from the final implementation plan and the decisions the deployments logged, and committed to the `Designs` folder the project rules name under Kitchen setup, as the record of why the system was built as it was. The project's own doc requirements are met in the same PR. Both documents are attached to the epic for the record.
 2. **Cleanup.** The epic and the catering order close, and pruning removes the worktree with the untracked documents.
 
 A new required `## Docs` section of the project rules says where the project's docs go and what a change must update. `kitchen.zsh house` prints `not set up` for a project that lacks it, so every existing project takes no new work until `/kitchen open` adds it.

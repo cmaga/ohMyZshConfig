@@ -20,6 +20,7 @@ How kitchen works this project.
 
 - **Gate:** `<one command that runs every enforcement script above and the project's other checks, fastest first, stopping at the first failure>`
 - **Reach:** touched lines | touched files | neighborhood, how far reviewers may tidy.
+- **Designs:** `<the folder that holds the high-level designs, e.g. docs/designs/>`
 - **Mutation:** stryker `<command that runs Stryker in this project>` | off: <reason>
 
 ### Critical paths
