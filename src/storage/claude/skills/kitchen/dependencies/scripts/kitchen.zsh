@@ -22,7 +22,7 @@
 #   kitchen overrides                        this project's orders that carry a mode_override, oldest first
 #   kitchen share                            how many of this project's orders made ready in the last 14 days are co-write
 #   kitchen calls                            how many calls the user made at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
-#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, each repo of a multi-repo project in its own
+#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, each repo of a multi-repo project in its own; once its PR is open, first undo the order's commits in each repo, so the user reviews the whole change unstaged
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
@@ -37,7 +37,7 @@
 #   kitchen order verify KEY                 hand the PR to the scheduler for a verdict from a session that did not write it
 #   kitchen order verdict KEY WORD NOTES [REASON...]  record PASS, PASS+NOTES, or FAIL for the change checked out here; each REASON is a Questions that hold a PR question that holds
 #   kitchen order gated KEY                  record the change the quality gate passed; run in the order's worktree
-#   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; in a multi-repo project COMMIT is HEAD
+#   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; in a multi-repo project, or while handoff has the order's commits undone, COMMIT is HEAD, and the latter first commits what the user staged
 #   kitchen order close KEY                  mark the order done, and move its ticket with the merged moment once no other order on the ticket is open
 #   kitchen order list [STATUS]              this project's orders, or those with that status
 #   kitchen order transcript KEY [--conversation]  path of the order's last session transcript; --conversation prints only what the user and the session said
@@ -120,6 +120,9 @@ TICKET_OF='def ticket_of: .ticket // .epic // .key;'
 order_ticket() { # ORDER-FILE: the tracker ticket the order works under
   jq -r "$TICKET_OF ticket_of" $1
 }
+
+# The user reviews a co-write order's whole change in its worktree before it merges; catering reviews its own way.
+WORKTREE_REVIEW='((.mode // "co-write") == "co-write" and .recipe != "catering" and (.catering // "") == "")'
 
 jq_write() { # FILE FILTER [jq args...]: rewrite a JSON file atomically
   local file=$1 filter=$2; shift 2
@@ -794,6 +797,8 @@ flag_review() { # KEY REASON...: flag the order for the user's review; a reason 
 sample() { # KEY: what this PR needs before it merges, run from its worktree: rebase, regate, fix, verify, review, or no
   local f; f=$(need_order $1) || exit 1
   local now
+  # with the order's commits undone for the user's review, no repo's HEAD holds the change until approve commits it
+  [[ -n $(jq -r '.review_head // ""' $f) ]] && { print -- review; return 0; }
   [[ -n $(each_repo $f rebase_needed) ]] && { print -- rebase; return 0; }
   now=$(change_id $f) || exit 1
   [[ $now == $(jq -r '.gated // "none"' $f) ]] || { print -- regate; return 0; }
@@ -806,6 +811,7 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   local -a why=( ${(f)"$(each_repo $f risk)"} )
   local judged=$(jq -r '.verdict_review // ""' $f)
   [[ -n $judged ]] && why+=("judged: $judged")
+  [[ $(jq -r "$WORKTREE_REVIEW" $f) == true ]] && why+=("co-write: you review the whole change in its worktree")
   (( $#why )) && flag_review $1 $why
   # the user's approval holds while the change is the one they approved
   if [[ $now == $(jq -r '.approved // "none"' $f) ]]; then print -- no
@@ -846,14 +852,53 @@ code_on_path() { # puts VS Code's code command on PATH when it is missing, from 
   die "VS Code's code command is not on PATH, and no Visual Studio Code.app is in ~/Applications or /Applications"
 }
 
+undo_commits() { # BASE: move the branch back to its merge base with origin/BASE, leaving its change unstaged and new files untracked; prints the head it moved from, nothing when no commit was past the base
+  unchanged . $1 && return 0
+  local head=$(git rev-parse HEAD) mb
+  mb=$(git merge-base HEAD origin/$1) && git reset -q $mb || return 1
+  print -- $head
+}
+
+review_tip() { # HEADS: this repo's row of review_head, the head handoff undid here; a lone repo's is the whole field
+  if [[ -n ${REPO_LABEL:-} ]]; then print -r -- $1 | sed -n "s|^${REPO_LABEL%/}: ||p"; else print -r -- $1; fi
+}
+
+review_left() { # BASE HEADS: what keeps this repo's review from ending, one line each: a commit since handoff, or a change the user has not staged
+  unchanged . $1 || print -- "a commit since handoff undid the order's; kitchen.zsh handoff again puts it back among the unstaged changes"
+  if [[ -z $(review_tip "$2") ]]; then
+    [[ -z $(git status --porcelain) ]] || print -- "changed, though handoff undid no commit here to take the message from"
+  else
+    git status --porcelain --untracked-files=all | grep -v '^. ' | cut -c4- | sed 's/^/not staged: /'
+  fi
+  return 0
+}
+
+recommit() { # BASE HEADS: commit what the user staged, with the message of the oldest commit handoff undid, the PR's one commit open a PR folded
+  local tip=$(review_tip "$2"); local -a undone
+  [[ -n $tip ]] || return 0
+  git diff --cached --quiet && return 0
+  undone=( $(git rev-list --reverse HEAD..$tip) )
+  # a hook could rewrite what the user staged; the Gate checks the change once it differs from the gated one
+  git commit -q --no-verify -C $undone[1]
+}
+
 handoff() { # KEY: open the co-write order's worktree in a new VS Code window; in a multi-repo project, each of its repos in a window of its own
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local slug; slug=$(slug_here) || exit 1
   [[ ${f:h:h:t} == $slug ]] || die "$1 is not an order of $slug"
   [[ $(jq -r '.mode // ""' $f) == co-write ]] || die "$1 is not a co-write order"
-  local wt=$(wt_dir ${f:h:h} $1) dirs=() rows row label rdir base
+  local wt=$(wt_dir ${f:h:h} $1) dirs=() rows row label rdir base undone had rc
   [[ -d $wt ]] || die "no worktree at $wt"
   code_on_path
+  if [[ $(jq -r "$WORKTREE_REVIEW and (.pr // \"\") != \"\"" $f) == true ]]; then
+    undone=$(cd $wt && each_repo $f undo_commits); rc=$?
+    # a repo undone before keeps the head it recorded, the PR's commit, whatever a later commit added
+    had=$(jq -r '.review_head // ""' $f)
+    if [[ -z $(ws_type ${f:h:h}) ]]; then had=${had:-$undone}
+    else for row in ${(f)undone}; do [[ $'\n'$had == *$'\n'"${row%%: *}: "* ]] || had=${had:+$had$'\n'}$row; done; fi
+    [[ -n $had ]] && order_set $1 "review_head=$had"
+    (( ! rc )) || die "could not undo the order's commits in every repo; kitchen.zsh handoff $1 again carries on"
+  fi
   if [[ -z $(ws_type ${f:h:h}) ]]; then
     dirs=($wt)
   else
@@ -909,8 +954,17 @@ order_cmd() {
         order_set $2 "gated=$id" "gated_head=$(each_repo $f head_sha)" "gated_base=$(each_repo $f merge_base_sha)" ;;
     approve) f=$(need_order ${2:?KEY}) || exit 1
         [[ ${3:?commit} == HEAD || -z $(ws_type ${f:h:h}) ]] || die "a multi-repo project approves only HEAD, each repo's current head: kitchen.zsh order approve $2 HEAD"
+        local heads=$(jq -r '.review_head // ""' $f) left
+        if [[ -n $heads ]]; then
+          # the user staging every file is their review done, so only a fully staged change is committed
+          [[ $3 == HEAD ]] || die "$2's commits are undone for the user's review: kitchen.zsh order approve $2 HEAD commits what they staged"
+          cd $(wt_dir ${f:h:h} $2) || exit 1
+          left=$(each_repo $f review_left "$heads") || exit 1
+          [[ -z $left ]] || die "the review of $2 is not done; stage each file once it is reviewed:"$'\n'"$left"
+          each_repo $f recommit "$heads" || die "could not commit what the user staged in every repo"
+        fi
         id=$(change_id $f $3) || exit 1
-        order_set $2 "approved=$id" ;;
+        order_set $2 "approved=$id" review_head= ;;
     verify) f=$(need_order ${2:?KEY}) || exit 1
         [[ -n $(jq -r '.pr // ""' $f) ]] || die "$2 has no PR; run kitchen.zsh order pr first"
         order_set $2 status=pr-open verify=true handed=$EPOCHSECONDS ;;
@@ -1274,14 +1328,16 @@ finish() { # SLUG KEY: the PR merged; close the order and clear its worktrees
 follow_prs() { # SLUG DRY: close merged PRs; wake the order's session when a PR changed
   local slug=$1 dry=$2 line=$BOOK/$1/line.json
   local project=$(jq -r .project $line) hours=$(jq -r .followup_hours $line)
-  local key pr seen followed verify state st upd
+  local key pr seen followed verify reviewing state st upd
   orders_json $slug | jq -r --arg us $'\x1f' '.[] | select(.status == "pr-open" and .pid == 0 and (.pr // "") != "")
       | [.key, .pr, (if (.pr_seen // "") == "" then "-" else .pr_seen end), ((.followed // 0)|tostring),
-         (.verify // false | tostring)] | join($us)' |
-  while IFS=$'\x1f' read -r key pr seen followed verify; do
+         (.verify // false | tostring), ((.review_head // "") != "" | tostring)] | join($us)' |
+  while IFS=$'\x1f' read -r key pr seen followed verify reviewing; do
     state=$(pr_state $project $pr)
     if [[ -z $state ]]; then log "$slug: could not read $pr; trying again next pass"; continue; fi
     st=${state%%$'\t'*} upd=${state#*$'\t'}
+    # its commits are undone while the user reviews it in its worktree, so a session there would work on the base
+    [[ $reviewing == true && $st == (OPEN|UNSUPPORTED) ]] && continue
     case $st in
       MERGED)
         if [[ -n $dry ]]; then print -- "$slug: would close $key"

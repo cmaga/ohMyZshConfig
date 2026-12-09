@@ -1516,6 +1516,127 @@ handoff_puts_code_on_path_from_the_app_when_it_is_missing() {
   eq "$(<$CODE_LOG)" "app -n $(wt A)" 'the app code opens the worktree'
 }
 
+handoff_after_the_pr_opens_undoes_the_orders_commits_leaving_the_change_unstaged_and_a_second_run_changes_nothing() {
+  mkline; mkorder A mode=co-write status=pr-open pr=$(prurl 1) > /dev/null; mkwt A
+  wtcommit A src/a.txt two; wtcommit A new/b.txt x
+  local tip=$(git -C $(wt A) rev-parse HEAD) mb=$(git -C $(wt A) merge-base HEAD origin/main)
+  local want=$(git -C $(wt A) diff $mb HEAD -- src/a.txt)
+  OUT=$(k handoff A 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(git -C $(wt A) rev-parse HEAD)" $mb 'the branch is back on its merge base'
+  eq "$(git -C $(wt A) diff --cached --name-only)" '' 'nothing is staged'
+  eq "$(git -C $(wt A) diff)" "$want" 'a changed file is an unstaged change'
+  eq "$(git -C $(wt A) status --porcelain --untracked-files=all)" $' M src/a.txt\n?? new/b.txt' 'a new file is untracked'
+  eq "$(ord A review_head)" $tip 'it records the head it undid'
+  eq "$(<$CODE_LOG)" "-n $(wt A)" 'then opens the worktree'
+  local before=$(git -C $(wt A) status --porcelain --untracked-files=all; git -C $(wt A) rev-parse HEAD)
+  OUT=$(k handoff A 2>&1); RC=$?
+  eq $RC 0 'second run exit code'
+  eq "$(git -C $(wt A) status --porcelain --untracked-files=all; git -C $(wt A) rev-parse HEAD)" "$before" 'a second run moves nothing'
+  eq "$(ord A review_head)" $tip 'and keeps the head it recorded'
+}
+
+handoff_before_the_pr_opens_leaves_the_agreed_pieces_committed() {
+  mkline; mkorder A mode=co-write > /dev/null; mkwt A; wtcommit A src/a.txt two
+  local tip=$(git -C $(wt A) rev-parse HEAD)
+  k handoff A > /dev/null 2>&1
+  eq "$(git -C $(wt A) rev-parse HEAD)" $tip 'the piece stays committed'
+  eq "$(git -C $(wt A) status --porcelain)" '' 'and nothing moves into the working tree'
+  eq "$(ord A review_head)" '' 'no review is recorded'
+}
+
+handoff_leaves_a_catering_deployments_commits_for_stage() {
+  mkline; mkorder D mode=co-write status=pr-open pr=$(prurl 1) catering=E1 > /dev/null; mkwt D; wtcommit D src/a.txt two
+  local tip=$(git -C $(wt D) rev-parse HEAD)
+  k handoff D > /dev/null 2>&1
+  eq "$(git -C $(wt D) rev-parse HEAD)" $tip 'stage reads the PR head from the branch, so it stays'
+  eq "$(ord D review_head)" '' 'no review is recorded'
+}
+
+approve_after_the_review_commits_what_the_user_staged_with_the_prs_message_and_the_verdicts_patch_id() {
+  mkline; mkorder A mode=co-write status=pr-open pr=$(prurl 1) > /dev/null; mkwt A
+  mkdir -p $(wt A)/new; print x > $(wt A)/new/b.txt; print two >> $(wt A)/src/a.txt
+  git -C $(wt A) add -A; git -C $(wt A) commit -q -m 'feat(a): add b' -m 'Adds b beside a.' -m 'Contract-Files: tests/foo_test.py'
+  local msg=$(git -C $(wt A) log -1 --format=%B)
+  gated; verdict PASS
+  k handoff A > /dev/null 2>&1
+  sample; eq "$OUT" review 'sample holds the order while its commits are undone'
+  OUT=$(kw $(wt A) order approve A HEAD 2>&1); RC=$?
+  eq $RC 1 'approve refuses before anything is staged'
+  has "$OUT" 'not staged: src/a.txt' 'naming an unstaged change'
+  has "$OUT" 'not staged: new/b.txt' 'and an untracked file'
+  git -C $(wt A) add src/a.txt
+  OUT=$(kw $(wt A) order approve A HEAD 2>&1); RC=$?
+  eq $RC 1 'a file left untracked still refuses'
+  lacks "$OUT" src/a.txt 'naming only what is left'
+  eq "$(git -C $(wt A) rev-list --count origin/main..HEAD)" 0 'and commits nothing'
+  eq "$(ord A approved)" '' 'or records an approval'
+  git -C $(wt A) add -A
+  OUT=$(kw $(wt A) order approve A $(ord A review_head) 2>&1); RC=$?
+  eq $RC 1 'a commit is not what the user staged'
+  has "$OUT" "order approve A HEAD" 'so approve names HEAD'
+  OUT=$(kw $(wt A) order approve A HEAD 2>&1); RC=$?
+  eq $RC 0 'with every file staged approve commits'
+  eq "$(git -C $(wt A) rev-list --count origin/main..HEAD)" 1 'one commit'
+  eq "$(git -C $(wt A) status --porcelain)" '' 'holding all of it'
+  eq "$(git -C $(wt A) log -1 --format=%B)" "$msg" "the PR commit's message, trailers included"
+  eq "$(git -C $(wt A) diff -U0 origin/main...HEAD | git patch-id --stable | cut -d' ' -f1)" "$(ord A verdict_patch)" 'the patch id the verdict recorded'
+  eq "$(ord A approved)" "$(ord A verdict_patch)" 'which is the approval'
+  eq "$(ord A review_head)" '' 'the review is over'
+  sample; eq "$OUT" no 'the verdict and the approval cover the change'
+}
+
+a_commit_during_the_review_refuses_approve_until_handoff_puts_it_back_and_the_prs_message_survives_both() {
+  mkline; mkorder A mode=co-write status=pr-open pr=$(prurl 1) > /dev/null; mkwt A
+  print two >> $(wt A)/src/a.txt; git -C $(wt A) commit -q -am 'feat(a): the PR commit' -m 'Contract-Files: tests/foo_test.py'
+  local msg=$(git -C $(wt A) log -1 --format=%B)
+  wtcommit A src/a.txt fixup
+  k handoff A > /dev/null 2>&1
+  local recorded=$(ord A review_head)
+  wtcommit A src/c.txt stray
+  OUT=$(kw $(wt A) order approve A HEAD 2>&1); RC=$?
+  eq $RC 1 'a commit made during the review refuses'
+  has "$OUT" 'a commit since handoff' 'and says so'
+  k handoff A > /dev/null 2>&1
+  eq "$(git -C $(wt A) rev-list --count origin/main..HEAD)" 0 'handoff undoes it'
+  eq "$(git -C $(wt A) status --porcelain --untracked-files=all)" $' M src/a.txt\n?? src/c.txt' 'putting it back among the changes'
+  eq "$(ord A review_head)" $recorded 'and keeps the head it recorded first'
+  git -C $(wt A) add -A
+  OUT=$(kw $(wt A) order approve A HEAD 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(git -C $(wt A) log -1 --format=%B)" "$msg" 'the commit takes the oldest undone commit'"'"'s message, the PR'"'"'s'
+}
+
+a_users_edit_in_the_review_joins_the_change_and_sample_asks_for_a_regate() {
+  mkline; mkorder A mode=co-write status=pr-open pr=$(prurl 1) > /dev/null; mkwt A
+  wtcommit A src/a.txt two; gated; verdict PASS
+  k handoff A > /dev/null 2>&1
+  print three >> $(wt A)/src/a.txt; git -C $(wt A) add -A
+  OUT=$(kw $(wt A) order approve A HEAD 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(git -C $(wt A) show HEAD:src/a.txt)" $'one\ntwo\nthree' 'the edit is in the commit'
+  sample; eq "$OUT" regate 'the patch differs from the gated one'
+}
+
+sample_holds_a_co_write_order_for_the_users_review_whatever_its_review_flag() {
+  sampled; k order set A mode=co-write > /dev/null; wtcommit A src/a.txt two; gated; verdict PASS
+  sample; eq "$OUT" review 'a co-write order waits for the user'
+  has "$(ord A review_why)" 'co-write' 'and says why'
+  kw $(wt A) order approve A HEAD > /dev/null
+  sample; eq "$OUT" no 'until they approve it'
+}
+
+a_pr_under_the_users_review_in_its_worktree_wakes_no_session_until_approve_ends_it() {
+  mkline; mode hang; mkpr A 7; k order set A mode=co-write > /dev/null; mkwt A; wtcommit A src/a.txt two
+  k handoff A > /dev/null 2>&1
+  setpr 7 OPEN u2
+  tick; nap 20
+  eq $(ncalls) 0 'no session while the commits are undone'
+  git -C $(wt A) add -A; kw $(wt A) order approve A HEAD > /dev/null 2>&1
+  tick; wait_calls 1
+  has "$OUT" 'proj: follow A' 'the change wakes a session once approve commits it'
+}
+
 # --- catering deployments ---------------------------------------------------------
 
 a_project_whose_rules_lack_docs_is_not_set_up() {
@@ -1842,6 +1963,43 @@ a_typed_orders_approval_takes_head_and_refuses_a_commit_of_one_repo() {
   eq "$(ord A approved)" '' 'and nothing is recorded'
   kw $WS order approve A HEAD > /dev/null 2>&1
   eq "$(kw $WS sample A 2>&1)" no 'HEAD approves the change as every repo holds it'
+}
+
+a_typed_co_write_review_undoes_every_repo_and_approve_commits_none_until_every_repo_is_staged() {
+  fakews; wsorder A mode=co-write status=pr-open pr=$(prurl 1); wswt A
+  wscommit A A src/a.txt two; wscommit A B src/b.txt two
+  kw $WS order gated A > /dev/null 2>&1; kw $WS order verdict A PASS notes > /dev/null 2>&1
+  local heads="A: $(git -C $(wspkg A A) rev-parse HEAD)"$'\n'"B: $(git -C $(wspkg A B) rev-parse HEAD)" p b before
+  OUT=$(kw $WS handoff A 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  for p in A B; do
+    b=main; [[ $p == B ]] && b=testing
+    eq "$(git -C $(wspkg A $p) rev-list --count origin/$b..HEAD)" 0 "$p is back on its base"
+    eq "$(git -C $(wspkg A $p) status --porcelain)" " M src/${(L)p}.txt" "$p holds its change unstaged"
+  done
+  eq "$(ord A review_head)" $heads 'a row per repo'
+  before=$(for p in A B; do git -C $(wspkg A $p) status --porcelain; git -C $(wspkg A $p) rev-parse HEAD; done)
+  kw $WS handoff A > /dev/null 2>&1
+  eq "$(for p in A B; do git -C $(wspkg A $p) status --porcelain; git -C $(wspkg A $p) rev-parse HEAD; done)" $before 'a second run moves nothing'
+  eq "$(ord A review_head)" $heads 'and records the same'
+  git -C $(wspkg A B) commit -q -am 'committed by habit'; kw $WS handoff A > /dev/null 2>&1
+  eq "$(ord A review_head)" $heads 'a commit undone in one repo later keeps the rows recorded first'
+  eq "$(git -C $(wspkg A B) status --porcelain)" ' M src/b.txt' 'with its change unstaged again'
+  eq "$(kw $WS sample A 2>&1)" review 'sample waits on the user'
+  git -C $(wspkg A A) add -A
+  OUT=$(kw $WS order approve A HEAD 2>&1); RC=$?
+  eq $RC 1 'one repo left unstaged refuses'
+  has "$OUT" 'B: not staged: src/b.txt' 'naming the repo and the file'
+  eq "$(git -C $(wspkg A A) rev-list --count origin/main..HEAD)" 0 'and commits in no repo'
+  git -C $(wspkg A B) add -A
+  OUT=$(kw $WS order approve A HEAD 2>&1); RC=$?
+  eq $RC 0 'every repo staged'
+  for p in A B; do
+    b=main; [[ $p == B ]] && b=testing
+    eq "$(git -C $(wspkg A $p) rev-list --count origin/$b..HEAD)" 1 "$p holds one commit"
+  done
+  eq "$(ord A approved)" "$(ord A verdict_patch)" 'the change id the verdict recorded'
+  eq "$(kw $WS sample A 2>&1)" no 'the verdict and the approval cover it'
 }
 
 a_line_is_refused_inside_another_lines_project_and_over_one() {
