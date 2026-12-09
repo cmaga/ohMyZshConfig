@@ -1,6 +1,6 @@
 ---
 name: kitchen
-description: Works tickets to verified PRs in one of three modes, co-write (the line writes it one piece at a time, each read by the user before the next), guided (the line writes it with the user in the session), or auto (a scheduler runs it unattended), routing each task to a recipe (feature, bug fix, refactor, perf, investigation, and more) and holding a quality gate. Use when the user says "take" followed by a ticket key ("take PROJ-123"), "new take" followed by work that has no ticket yet ("new take: add a --dry-run flag"), or "next co-write" or "next guided".
+description: Works tickets to verified PRs in one of three modes, co-write (the line writes it one piece at a time, each read by the user before the next), guided (the line writes it with the user in the session), or auto (a scheduler runs it unattended), routing each task to a recipe (feature, bug fix, refactor, perf, investigation, and more) and holding a quality gate. Use when the user says "take" followed by a ticket key ("take PROJ-123"), "new take" followed by work that has no ticket yet ("new take: add a --dry-run flag"), or "next", "next co-write", or "next guided".
 ---
 
 # Kitchen
@@ -19,7 +19,7 @@ With the user here, for any command but `open`, `status`, `roster`, `reflect`, a
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
 | `status`, or none                  | This project: what waits on the user, what is ready to start, what happened                                                                                  | [status.md](commands/status/status.md)      |
 | `cook <KEY>`, or `cook new <task>` | Take a ticket ("take PROJ-123"): intake with the user, or the recipe once its order exists; or file a ticket for work that has none and take it ("new take") | [cook.md](commands/cook/cook.md)            |
-| `next co-write\|guided`            | Start this project's oldest waiting order of that mode                                                                                                       | [cook.md](commands/cook/cook.md)            |
+| `next [co-write\|guided]`          | Start this project's oldest waiting order, or the oldest of that mode                                                                                        | [cook.md](commands/cook/cook.md)            |
 | `serve <KEY>`                      | Intake, with the user: agree whether a ticket gets worked, its scope, its recipe, its mode, and whether its PR waits for review, and write its order         | [serve.md](commands/serve/serve.md)         |
 | `taste [branch]`                   | Check a branch before it goes out                                                                                                                            | [taste.md](commands/taste/taste.md)         |
 | `taste verify <KEY>`               | Give a PR its verdict, as a session that did not write it                                                                                                    | [verify.md](commands/taste/verify.md)       |

@@ -30,8 +30,8 @@
 #   kitchen order part KEY [field=value...]  create the next order on KEY's ticket T in this project, T-<n>, after the previous part unless after= is given; prints its key
 #   kitchen order ticket KEY                 the tracker ticket the order works under: its ticket field, else its epic, else its key
 #   kitchen order set KEY field=value...     update fields
-#   kitchen order claim KEY                  mark the order as worked by this session; refused while another holds it; a session the user started holds it as theirs, and an auto order it takes back from pr-open becomes guided, except at the skeleton or calls stage
-#   kitchen order next MODE                  key of the project's oldest ready order of that mode (co-write or guided)
+#   kitchen order claim KEY                  mark the order as worked by this session; refused while another session's process holds it, and taken over when this session, resumed in a new process, claims it again; a session the user started holds it as theirs, and an auto order it takes back from pr-open becomes guided, except at the skeleton or calls stage
+#   kitchen order next [MODE]                key of the project's oldest ready co-write or guided order, or of MODE; skips an order whose ticket has another order cooking or with its PR open
 #   kitchen order base KEY|-                 the branch the order's work starts from and merges into; - for this repo's
 #   kitchen order pr KEY URL                 record the PR and hand it to the scheduler
 #   kitchen order verify KEY                 hand the PR to the scheduler for a verdict from a session that did not write it
@@ -403,8 +403,9 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   if (( pid > 0 )) && holds $pid; then
     if (( ${chain[(Ie)$pid]} )); then
       [[ $user != true || $st == cooking ]] && { print -- ok; return 0; }
-    else
-      die "$1 is being worked by another session (pid $pid)"
+    elif [[ -z ${CLAUDE_CODE_SESSION_ID:-} || $sid != $CLAUDE_CODE_SESSION_ID ]]; then
+      # a resumed session runs in a new process while its old window may still live; the session, not the process, holds the order
+      die "$1 is being worked by another session (${sid:-no session recorded}, pid $pid)"
     fi
   fi
   # a new order is claimed only by a session the user started, which runs intake itself
@@ -812,14 +813,20 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   else print -- no; fi
 }
 
-order_next() { # MODE: key of the current project's oldest ready order of that mode, by when it became ready
-  [[ $1 == (co-write|guided) ]] || die "next takes co-write or guided, not $1"
+order_next() { # [MODE]: key of the current project's oldest ready co-write or guided order, or of MODE, by when it became ready
+  [[ -z ${1:-} || $1 == (co-write|guided) ]] || die "next takes co-write, guided, or no mode, not $1"
   local slug; slug=$(slug_here) || exit 1
-  # the user starts a catering order with take, and an order waits until every order in its after list is done
-  local key=$(orders_json $slug | jq -r --arg m $1 '(map(select(.status == "done")) | map(.key)) as $done
-    | map(select(.status == "ready" and .pid == 0 and (.mode // "co-write") == $m and .recipe != "catering" and (((.after // []) - $done) | length) == 0))
+  # the user starts a catering order with take, an order waits until every order in its after list is done,
+  # and the session working a ticket takes its other orders, so one whose ticket has another order in progress is skipped
+  local key=$(orders_json $slug | jq -r --arg m "${1:-}" "$TICKET_OF"'
+    (map(select(.status == "done")) | map(.key)) as $done
+    | (map(select(.status == "cooking" or .status == "pr-open") | ticket_of)) as $busy
+    | map(select(.status == "ready" and .pid == 0 and .recipe != "catering"
+        and ((.mode // "co-write") as $o | if $m == "" then $o == "co-write" or $o == "guided" else $o == $m end)
+        and (((.after // []) - $done) | length) == 0
+        and (ticket_of as $t | $busy | any(. == $t) | not)))
     | sort_by(.ready_at // .created) | .[0].key // empty')
-  [[ -n $key ]] || die "no ready $1 order in $slug"
+  [[ -n $key ]] || die "no ready ${1:+$1 }order in $slug"
   print -- $key
 }
 
@@ -890,7 +897,7 @@ order_cmd() {
     ticket) f=$(need_order ${2:?KEY}) || exit 1; order_ticket $f ;;
     set) shift; order_set "$@" ;;
     claim) claim ${2:?KEY} ;;
-    next) order_next ${2:?MODE} ;;
+    next) order_next ${2:-} ;;
     base) if [[ ${2:?KEY} == - ]]; then base_of "$(git rev-parse --show-toplevel)"; else f=$(need_order $2) || exit 1; order_base $f; fi ;;
     pr) f=$(need_order ${2:?KEY}) || exit 1
         [[ $(jq -r .status $f) == 86 ]] && die "$2 was dropped"

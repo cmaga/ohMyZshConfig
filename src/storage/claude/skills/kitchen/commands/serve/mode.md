@@ -6,8 +6,8 @@ Intake recommends a mode with the recipe and the review call, and the user appro
 
 | Mode       | Who writes the code                                                              | Who starts it                                           | Can it ask the user                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `co-write` | A session, one piece at a time, each read by the user before the next is written | The user, with `/kitchen next co-write` or `take <KEY>` | Yes                                                                                                                          |
-| `guided`   | A session, with the user there to answer                                         | The user, with `/kitchen next guided` or `take <KEY>`   | Yes                                                                                                                          |
+| `co-write` | A session, one piece at a time, each read by the user before the next is written | The user, with `/kitchen next` or `take <KEY>`          | Yes                                                                                                                          |
+| `guided`   | A session, with the user there to answer                                         | The user, with `/kitchen next` or `take <KEY>`          | Yes                                                                                                                          |
 | `auto`     | A session started by the scheduler, with nobody there                            | The scheduler                                           | Never in its session; an order with a design call of theirs waits for them ([chef's table](../cook/stations/chefs-table.md)) |
 
 ## Which modes a project has

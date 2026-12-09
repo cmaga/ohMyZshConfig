@@ -40,7 +40,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Order the parts per this dependency graph. `order part` chains each part `after` the one before; pass `after=@<file>` where the graph differs.
   - [ ] <PR id> and <PR id> are independent and first.
   - [ ] <PR id> after <PR id>.
-- [ ] Each part opens `ready` and cooks with no intake of its own, once every part in its `after` is done. A `co-write` or `guided` part waits for the user's `/kitchen next <mode>` or `take <KEY>`, and an `auto` part starts on the scheduler's next pass.
+- [ ] Each part opens `ready` and cooks with no intake of its own, once every part in its `after` is done. A `co-write` or `guided` part is taken with `take <KEY>` by the session working the ticket, or comes up in `/kitchen next` once no other order on the ticket is cooking or has its PR open, and an `auto` part starts on the scheduler's next pass.
 - [ ] Hold the file boundaries. <PR id or class> touches only `<glob>`.
 - [ ] Hold the review gate. <PR ids> change an interaction. Their orders open with `review=true`, so they wait for the user's review with screenshots and a video before merge.
 

@@ -138,8 +138,8 @@ mkpr() { # KEY N: an open order whose PR was last seen at u1
   mkorder $1 status=pr-open > /dev/null
   k order pr $1 $(prurl $2) > /dev/null
 }
-spawn_claimer() { # KEY OUTFILE: a process named claude that runs order claim, then stays alive
-  ( export CLAUDE_CODE_SESSION_ID=sess-$1; exec -a claude zsh -c 'zsh "$1" order claim "$2" > "$3" 2>&1; print $? >> "$3"; sleep 100; :' _ $KITCHEN $1 $2 ) &!
+spawn_claimer() { # KEY OUTFILE [SESSION]: a process named claude that runs order claim as SESSION (sess-KEY), then stays alive
+  ( export CLAUDE_CODE_SESSION_ID=${3:-sess-$1}; exec -a claude zsh -c 'zsh "$1" order claim "$2" > "$3" 2>&1; print $? >> "$3"; sleep 100; :' _ $KITCHEN $1 $2 ) &!
   CLAIMER=$!
   local i
   for i in {1..100}; do [[ $(tail -n 1 $2 2>/dev/null) == [0-9]## ]] && return 0; nap; done
@@ -214,6 +214,28 @@ claim_is_refused_while_another_live_session_holds_the_order() {
   OUT=$(k order claim A 2>&1); RC=$?
   eq $RC 1 'exit code'
   has "$OUT" 'being worked by another session' 'refusal'
+}
+
+claim_by_another_session_names_the_holder_and_is_refused_while_it_lives() {
+  mkline; mkorder A mode=co-write > /dev/null
+  spawn_claimer A $CASE/h1
+  local first=$CLAIMER
+  spawn_claimer A $CASE/h2 sess-B
+  has "$(<$CASE/h2)" 'A is being worked by another session (sess-A, pid' 'refusal names the holding session'
+  eq "$(tail -n 1 $CASE/h2)" 1 'exit code'
+  eq "$(ord A pid)" $first 'the holder keeps it'
+  stop_claimer; CLAIMER=$first; stop_claimer
+}
+
+claim_by_the_holding_session_resumed_in_a_new_process_takes_the_order_while_the_old_one_lives() {
+  mkline; mkorder A mode=co-write > /dev/null
+  spawn_claimer A $CASE/h1
+  local old=$CLAIMER
+  spawn_claimer A $CASE/h2
+  eq "$(<$CASE/h2)" $'ok\n0' 'the resumed session claims it'
+  eq "$(ord A pid)" $CLAIMER 'pid is the resumed process'
+  isyes "alive $old" 'the old process is left alone'
+  stop_claimer; CLAIMER=$old; stop_claimer
 }
 
 claim_ignores_a_recorded_pid_the_os_reused_for_another_process() {
@@ -1247,6 +1269,35 @@ order_next_prints_the_oldest_ready_order_of_a_mode_by_when_it_became_ready() {
   eq "$(k order next guided)" G 'guided'
   k order set EARLY status=cooking > /dev/null
   eq "$(k order next co-write)" LATE 'a claimed order is not next'
+}
+
+order_next_with_no_mode_takes_the_oldest_co_write_or_guided_order() {
+  mkline
+  mkorder AUTO > /dev/null
+  mkorder G mode=guided > /dev/null
+  mkorder C mode=co-write > /dev/null
+  eq "$(k order next)" G 'the oldest of either mode'
+  k order set G status=cooking > /dev/null
+  eq "$(k order next)" C 'then the next'
+  k order set C status=cooking > /dev/null
+  OUT=$(k order next 2>&1); RC=$?
+  eq $RC 1 'an auto order is the scheduler'"'"'s'
+  has "$OUT" 'no ready order in proj' 'message'
+}
+
+order_next_skips_an_order_whose_ticket_has_another_order_in_progress() {
+  mkline
+  mkorder T-1 mode=co-write ticket=T status=cooking > /dev/null
+  mkorder T-2 mode=co-write ticket=T > /dev/null
+  mkorder U mode=co-write > /dev/null
+  eq "$(k order next)" U 'a sibling cooking holds the ticket'
+  eq "$(k order next co-write)" U 'with a mode too'
+  k order set U status=cooking > /dev/null
+  k order set T-1 status=pr-open > /dev/null
+  OUT=$(k order next 2>&1); RC=$?
+  eq $RC 1 'a sibling with its PR open holds the ticket'
+  k order set T-1 status=done > /dev/null
+  eq "$(k order next)" T-2 'once the sibling is done'
 }
 
 order_next_exits_non_zero_when_nothing_waits_and_refuses_auto() {
