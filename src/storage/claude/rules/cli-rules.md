@@ -10,3 +10,4 @@
   - Give `rm` literal paths or `"${VAR:?}"`, never `$(...)` output.
   - Keep `rm` out of any command that runs a `bash -c` or `zsh -c` script; put the script in a file.
   - Background with `run_in_background`, not `&`.
+- **Opening a local file for the user:** chat links and plain paths don't open for them. Run `code -r -g <absolute path>:<line> < /dev/null`, which opens it in their last active VS Code window. Open a new window (`-n`) only when they ask for one.
