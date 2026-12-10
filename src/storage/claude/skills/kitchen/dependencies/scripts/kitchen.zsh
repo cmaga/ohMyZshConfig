@@ -22,7 +22,7 @@
 #   kitchen overrides                        this project's orders that carry a mode_override, oldest first
 #   kitchen share                            how many of this project's orders made ready in the last 14 days are co-write
 #   kitchen calls                            how many calls the user made at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
-#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, each repo of a multi-repo project in its own; once its PR is open, first undo the order's commits in each repo, so the user reviews the whole change unstaged
+#   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, a multi-repo project's as one window of a folder per repo; once its PR is open, first undo the order's commits in each repo, so the user reviews the whole change unstaged
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
@@ -882,12 +882,12 @@ recommit() { # BASE HEADS: commit what the user staged, with the message of the 
   git commit -q --no-verify -C $undone[1]
 }
 
-handoff() { # KEY: open the co-write order's worktree in a new VS Code window; in a multi-repo project, each of its repos in a window of its own
+handoff() { # KEY: open the co-write order's worktree in a new VS Code window; in a multi-repo project, one window of a workspace file with a folder per repo
   local f; f=$(need_order ${1:?KEY}) || exit 1
   local slug; slug=$(slug_here) || exit 1
   [[ ${f:h:h:t} == $slug ]] || die "$1 is not an order of $slug"
   [[ $(jq -r '.mode // ""' $f) == co-write ]] || die "$1 is not a co-write order"
-  local wt=$(wt_dir ${f:h:h} $1) dirs=() rows row label rdir base undone had rc
+  local wt=$(wt_dir ${f:h:h} $1) dirs=() rows row label rdir base undone had rc target
   [[ -d $wt ]] || die "no worktree at $wt"
   code_on_path
   if [[ $(jq -r "$WORKTREE_REVIEW and (.pr // \"\") != \"\"" $f) == true ]]; then
@@ -899,16 +899,16 @@ handoff() { # KEY: open the co-write order's worktree in a new VS Code window; i
     [[ -n $had ]] && order_set $1 "review_head=$had"
     (( ! rc )) || die "could not undo the order's commits in every repo; kitchen.zsh handoff $1 again carries on"
   fi
-  if [[ -z $(ws_type ${f:h:h}) ]]; then
-    dirs=($wt)
-  else
+  target=$wt
+  if [[ -n $(ws_type ${f:h:h}) ]]; then
     rows=$(ws_run ${f:h:h} repos $f $wt) || exit 1
-    for row in ${(f)rows}; do IFS=$'\x1f' read -r label rdir base <<< $row; dirs+=($rdir); done
+    for row in ${(f)rows}; do IFS=$'\x1f' read -r label rdir base <<< $row; dirs+=(${rdir#$wt/}); done
+    # Source Control finds a repo at most one folder below a workspace folder, and a type's repos can sit two below the worktree root, so each repo is a folder of its own
+    target=$wt/$1.code-workspace
+    jq -n '{folders: ($ARGS.positional | map({path: .}))}' --args $dirs > $target || die "could not write $target"
   fi
-  for rdir in $dirs; do
-    code -n $rdir < /dev/null || die "could not open $rdir with code"
-    print -- "opened $rdir in a new VS Code window"
-  done
+  code -n $target < /dev/null || die "could not open $target with code"
+  print -- "opened $target in a new VS Code window"
 }
 
 stage() { # KEY: the catering deployment's PR as staged changes in its own review worktree, opened in VS Code

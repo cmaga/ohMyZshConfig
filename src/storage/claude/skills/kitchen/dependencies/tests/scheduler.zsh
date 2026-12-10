@@ -1494,6 +1494,16 @@ handoff_only_opens_the_worktree_in_a_new_window() {
   kill $v 2>/dev/null
 }
 
+handoff_in_a_multi_repo_project_opens_one_window_on_a_workspace_file_with_a_folder_per_repo() {
+  fakews; wsorder A mode=co-write; wswt A
+  local file=$WS/worktrees/A/A.code-workspace
+  OUT=$(kw $WS handoff A 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(jq -c . $file 2>&1)" '{"folders":[{"path":"src/A"},{"path":"src/B"}]}' 'a folder per repo, relative to the worktree'
+  eq "$(<$CODE_LOG)" "-n $file" 'code opens the file once, in a new window'
+  eq "$OUT" "opened $file in a new VS Code window" 'and prints one line'
+}
+
 handoff_refuses_an_order_that_is_not_co_write_or_has_no_worktree() {
   mkline; mkorder A mode=guided > /dev/null; mkorder M mode=co-write > /dev/null; mkwt A
   OUT=$(k handoff A 2>&1); RC=$?

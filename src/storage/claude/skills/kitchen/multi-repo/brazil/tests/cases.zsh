@@ -241,10 +241,12 @@ repos_bases_lists_each_package_of_the_order_with_its_base() {
   eq "$(kw $WS repos bases K1 2>&1)" $'PkgA\tmainline\nPkgB\ttesting' 'one package<TAB>base row each'
 }
 
-handoff_opens_each_package_of_the_worktree_in_a_window_of_its_own() {
+handoff_opens_one_window_on_a_workspace_file_with_a_folder_per_package() {
   bzws; bzorder K1 mode=co-write
   kw $WS repos enter K1 > /dev/null 2>&1
+  local file=$WS/worktrees/K1/K1.code-workspace
   OUT=$(kw $WS handoff K1 2>&1); RC=$?
   eq $RC 0 'exit code'
-  eq "$(sort $CODE_LOG 2>&1)" "-n $(bzpkg K1 PkgA)"$'\n'"-n $(bzpkg K1 PkgB)" 'code opens each package in a new window, never the worktree root'
+  eq "$(jq -c . $file 2>&1)" '{"folders":[{"path":"src/PkgA"},{"path":"src/PkgB"}]}' 'a folder per package, relative to the worktree'
+  eq "$(<$CODE_LOG)" "-n $file" 'code opens the file once, in a new window, never a window per package'
 }
