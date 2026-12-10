@@ -201,7 +201,7 @@ Every recipe ends with a reply written this way; its own reply line names only w
 
 ## Comments
 
-Keep a code comment only for a non-obvious why the code cannot show. A verify or test script gets no phase-narrating comments; the assertion or log string documents the step, as in `assert(ok, 'persisted across restart')`. This holds for every file you produce, a delegate's diff included.
+Keep a code comment only for a non-obvious why the code cannot show. A verify or test script gets no phase-narrating comments; the assertion or log string documents the step, as in `assert(ok, 'persisted across restart')`. Plan ids (`DEC-N`, `C-N`, `C-N.TM`, `D<n>.P<n>.T<n>`) stay in the plan, briefs, commits, and PRs; a comment, docstring, test name, or build config states the decision itself, as in `stamps "local:<HEAD>" when the change id is unset`, not `(DEC-4)`. This holds for every file you produce, a delegate's diff included.
 
 ## Recipes
 

@@ -20,7 +20,7 @@ A test is only as right as what it was checked against, and a test seen only fai
 
 Read the [test behavior, not implementation](../../../dependencies/principles/test-behavior-not-implementation.md) principle before writing or keeping any test: it decides which tests earn a place. Count tests against the contract, not the code.
 
-- Each test's name says which done-when line or edge case it pins. A test that pins none is not written.
+- Each test's name says which done-when line or edge case it pins, in the code's own words: `test_main_stamps_local_head_when_no_change_id_is_set`, not `test_dec4_main_stamps_local_head`. A test that pins none is not written.
 - One test per behavior. An edge case gets its own test only when it passes the principle on its own.
 - When no done-when line passes the principle, there is no contract. The author says so, and you record `kitchen.zsh decide <KEY> "no contract: <why>"`.
 - The tests supply their whole world: every fixture, recording, seed, and piece of state they read exists when the contract lands, so each fails only on the behavior it pins. Ask who owns any you cannot write.
