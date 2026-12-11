@@ -5,6 +5,7 @@
 # and repos live only in that file, never here.
 # Only `cron`, `platforms` and `enabled` are read by the deploy script.
 
-enabled = true
+# Off since 2026-12-11: the company no longer uses Harvest.
+enabled = false
 platforms = "macos linux"
 cron = "0 11 * * 0"

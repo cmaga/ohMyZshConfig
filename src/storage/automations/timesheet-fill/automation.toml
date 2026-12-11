@@ -6,6 +6,7 @@
 # It runs on Friday, not Sunday, because it needs Claude, and Claude's
 # credentials may lapse over a weekend (a company login that needs a person).
 
-enabled = true
+# Off since 2026-12-11: the company no longer uses Harvest.
+enabled = false
 platforms = "macos linux"
 cron = "30 16 * * 5"
