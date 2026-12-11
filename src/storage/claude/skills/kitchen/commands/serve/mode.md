@@ -6,7 +6,7 @@ Intake recommends a mode with the recipe and the review call, and the user appro
 
 | Mode       | Who writes the code                                                              | Who starts it                                           | Can it ask the user                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `co-write` | A session, one piece at a time, each read by the user before the next is written | The user, with `/kitchen next` or `take <KEY>`          | Yes                                                                                                                          |
+| `co-write` | A session, as in `guided`; then the user reads every line in their editor        | The user, with `/kitchen next` or `take <KEY>`          | Yes                                                                                                                          |
 | `guided`   | A session, with the user there to answer                                         | The user, with `/kitchen next` or `take <KEY>`          | Yes                                                                                                                          |
 | `auto`     | A session started by the scheduler, with nobody there                            | The scheduler                                           | Never in its session; an order with a design call of theirs waits for them ([chef's table](../cook/stations/chefs-table.md)) |
 
@@ -28,7 +28,7 @@ Pick only among the modes the order can run in (Which modes a project has, above
 
 1. **The project names one.** A line under Intake defaults in the project rules gives a mode for this kind of ticket. That is the user's earlier call, so it wins.
 2. **Guided, for risk.** A mistake would be expensive and the checks could not catch it: a data model, an interface between parts, or how something fails. Touching a path listed under Critical paths counts. The user makes those calls at the [chef's table](../cook/stations/chefs-table.md), and the line writes the code.
-3. **Co-write, for practice.** Under 15% of the orders made ready in this project in the last two weeks are co-write (`kitchen.zsh share` prints the count). The user keeps their hand in the code by reading it as it is written.
+3. **Co-write, for practice.** Under 15% of the orders made ready in this project in the last two weeks are co-write (`kitchen.zsh share` prints the count). The user keeps their hand in the code by reading every line of it before it merges.
 4. **Guided, for open calls.** A call only the user can make is likely to come up while the work runs: an open design question, no precedent in the repo, or an area where an earlier order in this project was parked.
 5. **Auto** otherwise: a bug fix with a reproduction, a refactor the tests pin down, a mechanical change.
 
@@ -38,6 +38,6 @@ The mode and the reason in one sentence, such as "Guided, since nothing in the r
 
 ## When the user picks another mode
 
-A user who wants to write the code themselves needs no other mode: on a co-write order they can make any change themselves ([co-write](../cook/cook.md#a-co-write-order) step 5). A locked mode cannot be picked: say what unlocks it, and that `kitchen.zsh line set <slug> <mode>_after=<n>` lowers the threshold if they want it now. Before writing the order with the mode they chose, log it: `kitchen.zsh order set <KEY> mode_override=@<file>`, the file holding the mode you recommended and why, the mode they chose, and their reason.
+A user who wants to write the code themselves needs no other mode: on a co-write order they edit the change as they read it ([co-write](../cook/cook.md#a-co-write-order)). A locked mode cannot be picked: say what unlocks it, and that `kitchen.zsh line set <slug> <mode>_after=<n>` lowers the threshold if they want it now. Before writing the order with the mode they chose, log it: `kitchen.zsh order set <KEY> mode_override=@<file>`, the file holding the mode you recommended and why, the mode they chose, and their reason.
 
 Before recommending, run `kitchen.zsh overrides`, which lists this project's logged overrides. When the user has made the same kind of override twice, propose an Intake defaults line that makes it the rule, along with your recommendation.

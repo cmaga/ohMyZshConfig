@@ -518,6 +518,36 @@ Decided in conversation and built on 2026-11-25. Where an earlier section disagr
 
 ---
 
+## Redesign: co-write reads at the end
+
+Decided in conversation on 2026-12-10. Where an earlier section disagrees, this one holds.
+
+### Why
+
+- On KRAT-301 you waived the per-piece reads and said the only real difference between co-write and guided is that you read every line at the end, in your editor, tweaking as you go.
+- You had waived the remaining pieces partway through before: KRAT-394 and KRAT-308 in kratos, EN-552 in engine.
+
+### How it works
+
+- A co-write order runs its recipe and gate as a guided one does, with no stop per piece.
+- Once its PR is open, `kitchen.zsh handoff` undoes the order's commits and opens the worktree in VS Code with the whole change unstaged, whatever the review flag. You read every line and edit as you go, staging each file once read, and `kitchen.zsh order approve` commits what you staged.
+- A co-write catering deployment builds as a guided one; its staged review is unchanged.
+
+### What it changes
+
+| Before | Now |
+|---|---|
+| One piece at a time, the next written only once you agree the last | Written as on a guided order |
+| Each piece left uncommitted for you, then committed and recorded as `agreed` | Nothing to agree before the end |
+| One worker, never an arena or a fan-out | The recipe's own delegation |
+| You read the code as it is written | You read every line before it merges |
+
+### Unverified
+
+- Whether one read at the end keeps your hand in the code as well as reading piece by piece did.
+
+---
+
 ## What is built
 
 The floor plan in the repo's `CLAUDE.md` places every skill, agent, rule, and hook in one area. The kitchen's own pieces:
