@@ -306,6 +306,16 @@ pickup_names_only_the_cooking_orders_the_session_holds() {
   eq "$(k pickup sess-X 2>&1)" '' 'a session holding nothing'
 }
 
+pickup_hook_speaks_to_the_holding_session_and_none_of_its_subagents() {
+  mkline; mkorder A mode=co-write > /dev/null
+  jqedit A '.status = "cooking" | .session = "sess-A"'
+  mkdir -p $HOME/.claude/skills/kitchen/dependencies/scripts
+  ln -sf $KITCHEN $HOME/.claude/skills/kitchen/dependencies/scripts/kitchen.zsh
+  local hook=${HERE:h:h:h:h}/hooks/kitchen-pickup.sh
+  has "$(print -r -- '{"session_id":"sess-A","source":"compact"}' | bash $hook)" '  A: co-write' 'the holding session'
+  eq "$(print -r -- '{"session_id":"sess-A","source":"compact","agent_id":"a1","agent_type":"general-purpose"}' | bash $hook)" '' 'a subagent of the holding session'
+}
+
 claiming_an_auto_order_from_a_user_session_keeps_it_auto_and_the_users() {
   mkline max_cooking=0; mkorder A > /dev/null; mkorder W mode=co-write > /dev/null
   spawn_claimer A $CASE/h1
