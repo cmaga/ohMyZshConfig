@@ -1,7 +1,7 @@
 # Oh-My-Zsh Configuration Management
 # This Makefile provides convenient commands for managing your Zsh configuration
 
-.PHONY: help setup deploy deploy-zsh deploy-git deploy-claude deploy-automations finalize lint update deploy-zsh-config deploy-claude-config deploy-timesheet deploy-caffeinate amz-laptop amz-desktop
+.PHONY: help setup deploy deploy-zsh deploy-git deploy-claude deploy-automations finalize lint update deploy-zsh-config deploy-claude-config deploy-caffeinate amz-laptop amz-desktop
 .DEFAULT_GOAL := help
 
 # Use bash for recipe execution (ensures consistent behavior on all platforms)
@@ -33,7 +33,7 @@ help: ## Show this help message
 	@printf "  $(GREEN)deploy-claude$(NC) - Deploy only Claude Code configs (CLAUDE.md, rules, skills, agents)\n"
 	@printf "  $(GREEN)setup$(NC)         - Complete system setup (fresh system to fully configured)\n"
 	@printf "  $(GREEN)amz-laptop$(NC) - Deploy zsh (Oh-My-Zsh, plugins, .zshrc, aliases, scripts) and the caffeinate automation\n"
-	@printf "  $(GREEN)amz-desktop$(NC) - Deploy zsh, Claude Code config (no Claude CLI install) and the timesheet automations\n"
+	@printf "  $(GREEN)amz-desktop$(NC) - Deploy zsh and Claude Code config (no Claude CLI install)\n"
 	@printf "  $(GREEN)help$(NC)          - Show this help message\n"
 	@printf "\n"
 	@printf "Typical workflow:\n"
@@ -151,9 +151,6 @@ deploy-automations: ## Register launchd jobs (macOS), systemd user services (Lin
 
 deploy-zsh-config: ## Deploy only aliases.zsh and scripts, for a machine whose zsh and Oh-My-Zsh are set up by someone else
 	@"$(DEPLOYMENT_DIR)/04-deploy-zsh.zsh" --config-only
-
-deploy-timesheet: ## Deploy only the timesheet automations (Sunday reconcile, Friday fill)
-	@"$(DEPLOYMENT_DIR)/08-deploy-automations.zsh" timesheet timesheet-fill
 
 deploy-caffeinate: ## Deploy only the caffeinate automation (macOS never idle-sleeps)
 	@"$(DEPLOYMENT_DIR)/08-deploy-automations.zsh" caffeinate

@@ -143,7 +143,7 @@ COMPANIES=("gsi" "ms")
 # and records it in .git/deploy-profile, and update.zsh then deploys only those.
 typeset -A PROFILE_TARGETS=(
     amz-laptop  "deploy-zsh deploy-caffeinate"
-    amz-desktop "deploy-zsh deploy-claude-config deploy-timesheet"
+    amz-desktop "deploy-zsh deploy-claude-config"
 )
 
 # The full target each partial profile target is part of, for update.zsh: a
@@ -151,7 +151,6 @@ typeset -A PROFILE_TARGETS=(
 typeset -A PART_OF=(
     deploy-zsh-config    deploy-zsh
     deploy-claude-config deploy-claude
-    deploy-timesheet     deploy-automations
     deploy-caffeinate    deploy-automations
 )
 
