@@ -2171,6 +2171,45 @@ each_changed_skips_a_repo_with_no_commit_past_its_own_base() {
   eq $RC 0 'exit code'
 }
 
+# --- base worktree ------------------------------------------------------------------
+
+baseline_checks_the_project_base_out_in_one_worktree_that_every_order_reuses() {
+  mkline; mkorder A > /dev/null; mkorder B > /dev/null
+  OUT=$(k baseline A 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$OUT" $(wt base) 'prints the base worktree'
+  eq "$(git -C $(wt base) rev-parse HEAD)" "$(git -C $PROJ rev-parse origin/main)" 'at the tip of the base'
+  print dirty >> $(wt base)/app.txt
+  k baseline A --done
+  advance_base app.txt
+  OUT=$(k baseline B 2>&1); RC=$?
+  eq $RC 0 'second order exit code'
+  eq "$OUT" $(wt base) 'the same worktree'
+  eq "$(git -C $(wt base) rev-parse HEAD)" "$(git -C $CASE/origin.git rev-parse main)" 'moved to the new tip of the base'
+  eq "$(git -C $(wt base) status --porcelain)" '' 'what a launch left in a tracked file is gone'
+  k baseline B --done
+  OUT=$(k baseline - 2>&1); RC=$?
+  eq $RC 0 'the key - exit code'
+  eq "$OUT" $(wt base) 'the key - takes the repo base'
+}
+
+baseline_waits_for_another_orders_hold_and_takes_one_that_outlived_a_verify() {
+  mkline; mkorder A > /dev/null; mkorder B > /dev/null
+  k baseline A > /dev/null
+  OUT=$( export KITCHEN_BASELINE_WAIT=0; k baseline B 2>&1 ); RC=$?
+  eq $RC 1 'refused exit code'
+  has "$OUT" 'held by A' 'names the holder'
+  k baseline B --done
+  OUT=$( export KITCHEN_BASELINE_WAIT=0; k baseline B 2>&1 ); RC=$?
+  eq $RC 1 'only the holder frees it'
+  OUT=$(k baseline A 2>&1); RC=$?
+  eq $RC 0 'the holder takes it again'
+  touch -t 202001010000 $BOOKDIR/.baseline.lock
+  OUT=$( export KITCHEN_BASELINE_WAIT=0; k baseline B 2>&1 ); RC=$?
+  eq $RC 0 'a stale hold is taken over'
+  eq "$OUT" $(wt base) 'and B gets the worktree'
+}
+
 # --- prune, dry run ---------------------------------------------------------------
 
 prune_removes_the_worktree_of_a_closed_order_no_session_holds() {

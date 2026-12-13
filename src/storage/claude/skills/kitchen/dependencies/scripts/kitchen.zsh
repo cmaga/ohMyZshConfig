@@ -24,6 +24,7 @@
 #   kitchen calls                            how many calls the user made at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
 #   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, a multi-repo project's as one window of a folder per repo; once its PR is open, first undo the order's commits in each repo, so the user reviews the whole change unstaged
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
+#   kitchen baseline KEY|- [--done]          hold the project's base worktree for KEY's verify, checked out at the tip of KEY's base, and print its path; waits while another order holds it; --done frees it
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen order get KEY                    print the order
 #   kitchen order new KEY [field=value...]   create an order in the current project
@@ -76,6 +77,11 @@ CHECK_PATHS='(^|/)(\.github/workflows/|\.gitlab-ci\.yml$|bitbucket-pipelines\.ym
 REVIEW_SECTIONS=('### Critical paths' '### Questions that hold a PR' '### Docs')
 # An added line matching this skips or silences a check.
 SKIP_LINES='(eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|#[[:space:]]*type:[[:space:]]*ignore|#[[:space:]]*noqa|nolint|pragma: no cover|\.skip\(|(^|[^[:alnum:]_])x(it|describe)\(|@pytest\.mark\.(skip|xfail)|@Disabled|@Ignore|t\.Skip\()'
+
+# Every verify drives the base in one worktree per project, so it installs once; a hold older than a verify session may run belongs to one that died.
+BASELINE_HOLD_MINUTES=90
+# Under a tool call's ten-minute limit, so the caller sees the refusal and runs it again.
+BASELINE_WAIT=${KITCHEN_BASELINE_WAIT:-480}
 
 # Fields stored as JSON; every other field is a string.
 typeset -A JSON_FIELDS=(earned 1 after 1 review 1 filed 1 retries 1 retry_after 1 pid 1 followed 1 done_when 1 steps 1 decisions 1 started 1 handled 1 handed 1 verify 1 verify_fails 1 verified_at 1 touched 1 stop_at 1 packages 1)
@@ -933,6 +939,38 @@ stage() { # KEY: the catering deployment's PR as staged changes in its own revie
   print -- "staged $key in $rv: ${n// /} files changed"
 }
 
+baseline() { # KEY|- [--done]: hold the project's base worktree for KEY, checked out at the tip of KEY's base, and print its path; --done frees it
+  local key=${1:?KEY} slug dir project base lock bt holder f waited=0
+  [[ -z ${2:-} || $2 == --done ]] || die "usage: kitchen baseline KEY|- [--done]"
+  slug=$(slug_here) || exit 1
+  dir=$BOOK/$slug lock=$BOOK/$slug/.baseline.lock
+  [[ -z $(ws_type $dir) ]] || die "baseline does not support a multi-repo project"
+  if [[ -n ${2:-} ]]; then
+    [[ $(cat $lock/key 2>/dev/null) == $key ]] && rm -rf $lock
+    return 0
+  fi
+  project=$(jq -r .project $dir/line.json)
+  if [[ $key == - ]]; then base=$(base_of $project); else f=$(need_order $key) || exit 1; base=$(order_base $f); fi
+  until mkdir $lock 2>/dev/null; do
+    holder=$(cat $lock/key 2>/dev/null)
+    [[ $holder == $key ]] && break
+    if [[ -n $(find $lock -maxdepth 0 -mmin +$BASELINE_HOLD_MINUTES 2>/dev/null) ]]; then rm -rf $lock; continue; fi
+    (( waited < BASELINE_WAIT )) || die "the base worktree is held by ${holder:-another order}; run this again"
+    sleep 10; waited=$(( waited + 10 ))
+  done
+  print -r -- $key > $lock/key
+  touch $lock
+  bt=$project/.claude/worktrees/base
+  # the base worktree holds nothing of its own, so a checkout may discard what a launch left in tracked files
+  if ! git -C $project fetch -q origin $base 2>/dev/null ||
+    ! { [[ -d $bt ]] && git -C $bt checkout -q -f --detach origin/$base 2>/dev/null ||
+      git -C $project worktree add -q --detach $bt origin/$base >/dev/null 2>&1; }; then
+    rm -rf $lock
+    die "could not check out origin/$base in $bt"
+  fi
+  print -- $bt
+}
+
 order_cmd() {
   local f id
   case ${1:-} in
@@ -1412,6 +1450,7 @@ case ${1:-status} in
   calls) calls ;;
   handoff) shift; handoff "$@" ;;
   stage) shift; stage "$@" ;;
+  baseline) shift; baseline "$@" ;;
   filed) shift; filed "$@" ;;
   signoff) shift; signoff "$@" ;;
   pickup) shift; pickup "$@" ;;
