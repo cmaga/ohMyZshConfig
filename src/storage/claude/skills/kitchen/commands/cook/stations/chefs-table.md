@@ -20,7 +20,9 @@ Every other call is yours. Decide it and log it before you send the list: `kitch
 
 ## Put them to the user
 
-Send one message that lists every call that is theirs, then stop. Give each call two or three plain lines:
+Send one message, then stop. Open it with the design in a few plain sentences: what gets built, where it lives, and how it works end to end. The user has not seen the design, and a call read without it has no context.
+
+Then list every call that is theirs. Give each call two or three plain lines:
 
 - the call as a question, and what depends on the answer;
 - the options you weighed;
