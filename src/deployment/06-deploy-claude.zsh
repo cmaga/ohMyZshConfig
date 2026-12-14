@@ -15,6 +15,18 @@ source "${SCRIPT_DIR}/lib/common.zsh"
 PROJECT_ROOT="${SCRIPT_DIR:h:h}"
 STORAGE_DIR="${PROJECT_ROOT}/src/storage"
 
+# A deploy from a checkout behind origin/main replaces ~/.claude with skills older than
+# ones already pushed from another machine, and every later session runs the old text.
+if git -C "$PROJECT_ROOT" fetch --quiet origin main 2>/dev/null; then
+    behind=$(git -C "$PROJECT_ROOT" rev-list --count HEAD..origin/main)
+    if (( behind > 0 )); then
+        print_status "error" "This checkout is $behind commits behind origin/main: run git pull --rebase, then deploy again"
+        exit 1
+    fi
+else
+    print_status "warning" "Could not fetch origin/main, so this deploy may be behind it"
+fi
+
 # Claude Code Configuration Source
 CLAUDE_CONFIG_SOURCE="${STORAGE_DIR}/claude"
 
