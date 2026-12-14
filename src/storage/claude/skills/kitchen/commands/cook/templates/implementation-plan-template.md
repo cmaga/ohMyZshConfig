@@ -1,6 +1,6 @@
 <!--
-Catering's implementation plan (recipes/catering/implementation-plan.md). Written to
-<docs>/implementation-plan.md, the folder kitchen.zsh files <KEY> prints, never committed.
+Catering's implementation plan (recipes/catering/implementation-plan.md). A reference for
+<docs>/implementation-plan.md, in the folder kitchen.zsh files <KEY> prints, never committed.
 Deployment sessions read it by its markup, and
 `node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <this file> [<design>]`
 fails it when:
