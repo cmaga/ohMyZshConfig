@@ -2,12 +2,12 @@
 
 ## Description
 
-Implements the implementation plan, one deployment at a time. Each deployment is its own order and follows this file. Its order carries `catering` (the epic, or its own key when the plan has one deployment), `docs` (the folder holding the plan), `deployment` (its number), and `stage`.
+Implements the implementation plan, one deployment at a time. Each deployment is its own order and follows this file. Its order carries `catering` (the epic, or its own key when the plan has one deployment), `docs` (the folder holding the plan), `design` (the committed HLD), `deployment` (its number), and `stage`.
 
 ## Rules
 
 - **One owner per component.** From step 8 on, each component this deployment's tasks name has one owner: a `worker-agent` on the code role that builds that component's tasks, phase by phase. Only the owner changes its component's files and contracts, and owners never message each other.
-- **Changing the plan.** When an owner or the gate finds the plan wrong, or a better way, change the plan at once: the contracts, behaviors, decisions, and later tasks it affects, in this deployment and later ones. For a later deployment, also update its order (`kitchen.zsh order set <LATER> done_when=@<file>`) and its ticket through the `ticket-provider` skill. Make the change yourself in `<docs>/implementation-plan.md`, even when `docs` is in another worktree, never through a worker or a scratch file. Then run `node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <docs>/implementation-plan.md <docs>/high-level-design.md`, fix what it prints, and log the change with `kitchen.zsh decide`. With the user here, discuss any design question it raises; without them, one that overturns their decision goes per Autonomy.
+- **Changing the plan.** When an owner or the gate finds the plan wrong, or a better way, change the plan at once: the contracts, behaviors, decisions, and later tasks it affects, in this deployment and later ones. For a later deployment, also update its order (`kitchen.zsh order set <LATER> done_when=@<file>`) and its ticket through the `ticket-provider` skill. Make the change yourself in `<docs>/implementation-plan.md`, never through a worker or a scratch file. Then run `node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <docs>/implementation-plan.md <design>`, fix what it prints, and log the change with `kitchen.zsh decide`. With the user here, discuss any design question it raises; without them, one that overturns their decision goes per Autonomy.
 
 ## Steps
 

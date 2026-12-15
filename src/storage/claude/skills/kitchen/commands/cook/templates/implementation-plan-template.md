@@ -1,8 +1,8 @@
 <!--
 Catering's implementation plan (recipes/catering/implementation-plan.md). Written to
-<docs>/implementation-plan.md in the catering order's worktree, untracked.
+<docs>/implementation-plan.md, the folder kitchen.zsh files <KEY> prints, never committed.
 Deployment sessions read it by its markup, and
-`node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <this file> [<docs>/high-level-design.md]`
+`node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <this file> [<design>]`
 fails it when:
 - a deployment lacks its Forced by, Proof, or Recipe line, or its Recipe is not
   feature, refactor, bug-fix, or perf;
@@ -29,7 +29,7 @@ newer tree than the one the plan was written from.
 
 # <KEY>: implementation plan
 
-High level design: `<docs>/high-level-design.md`
+High level design: `<design>`
 
 ## Components
 

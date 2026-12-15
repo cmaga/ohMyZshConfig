@@ -7,14 +7,20 @@ Used for a new system, a redesign, or a large refactor whose target design is un
 - High level design - For the user/team to review
 - Implementation plan - In depth, implementation details and front-loaded decisions
 
+## Documents
+
+- `<design>`: the HLD, committed. It sits in the Designs folder the project rules name (`docs/designs/` when they name none), named for what it builds in kebab case. In a multi-repo project it goes in the repo that owns the change; ask the user when more than one could. The order records it as `design`.
+- `<docs>`: the folder `kitchen.zsh files <KEY>` prints. It holds the implementation plan, the build log, and the owners' notes, and is never committed, since only the HLD goes out for approval.
+
 ## Steps
 
 Start at the step the order's `stage` names; an empty `stage` is step 1.
 
-1. **High level design** (`high-level-design`). Follow [high level design](high-level-design.md).
-2. **Implementation plan** (`implementation-plan`). Follow [implementation plan](implementation-plan.md), which writes the plan and files the deployments.
-3. **Implementation** (`implementation`). Each deployment is its own order and follows [implementation](implementation.md). When every order in this order's `after` is done (`kitchen.zsh order get <DEPLOYMENT-KEY>` for each), go on. Otherwise say which deployment waits on what, and stop.
-4. **Polish** (`polish`). Follow [polish](polish.md).
+1. **High level design** (`high-level-design`). Follow [high level design](high-level-design.md), which ends by sending the HLD out alone for approval.
+2. **Design** (`design`). The HLD's PR waits for approval and merges per [merge](../merge.md). Its merge returns the order at `implementation-plan`.
+3. **Implementation plan** (`implementation-plan`). Follow [implementation plan](implementation-plan.md), which writes the plan and files the deployments.
+4. **Implementation** (`implementation`). Each deployment is its own order and follows [implementation](implementation.md). When every order in this order's `after` is done (`kitchen.zsh order get <DEPLOYMENT-KEY>` for each), go on. Otherwise say which deployment waits on what, and stop.
+5. **Polish** (`polish`). Follow [polish](polish.md).
 
 ## Talking to the user
 

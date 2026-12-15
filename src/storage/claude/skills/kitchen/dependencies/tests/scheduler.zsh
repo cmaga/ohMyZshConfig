@@ -1753,6 +1753,58 @@ a_pr_under_the_users_review_in_its_worktree_wakes_no_session_until_approve_ends_
   has "$OUT" 'proj: follow A' 'the change wakes a session once approve commits it'
 }
 
+# --- files ------------------------------------------------------------------------
+
+files_are_kept_per_ticket_and_a_catering_deployment_shares_its_planners() {
+  mkline
+  mkorder T > /dev/null
+  k order new T-1 status=ready recipe=feature mode=auto ticket=T > /dev/null
+  local a=$(k files T)
+  eq "$a" "$BOOKDIR/files/T" 'the folder sits in the order book, named for the ticket'
+  eq "$(k files T-1)" "$a" 'every order of a ticket shares one folder'
+  isyes "[[ -d $a ]]" 'files creates it'
+  k order new P status=ready recipe=catering mode=co-write epic=E > /dev/null
+  k order new D status=ready recipe=feature mode=auto catering=E > /dev/null
+  eq "$(k files D)" "$BOOKDIR/files/P" 'a deployment shares the folder of the order that planned it'
+  eq "$(k files E)" "$BOOKDIR/files/P" 'so does the epic'
+  eq "$(k files X)" "$BOOKDIR/files/X" 'a key with no order is its own ticket'
+}
+
+a_value_naming_a_temp_folder_or_a_worktree_is_refused() {
+  mkline; mkorder A > /dev/null
+  local before=$(jq -S -c . $BOOKDIR/orders/A.json)
+  print -r -- 'the design is at /private/tmp/claude-501/s/1/scratchpad/a/design.md' > $CASE/v1
+  OUT=$(k order set A summary=@$CASE/v1 2>&1); RC=$?
+  eq $RC 1 'a scratchpad path is refused'
+  has "$OUT" 'summary names /private/tmp/claude-501/s/1/scratchpad/a/design.md' 'it names the field and the path'
+  has "$OUT" 'kitchen.zsh files A' 'and where the file goes'
+  OUT=$(k order set A "docs=see (.claude/worktrees/A/.claude-artifacts/plan.md:12)" 2>&1); RC=$?
+  eq $RC 1 'a worktree path is refused'
+  OUT=$(k decide A 'chose the hub' '/var/folders/x/probe.txt' 2>&1); RC=$?
+  eq $RC 1 'decide refuses one in its evidence'
+  eq "$(jq -S -c . $BOOKDIR/orders/A.json)" "$before" 'the order is unchanged'
+  OUT=$(k order new B status=ready recipe=feature mode=auto docs=/tmp/b 2>&1); RC=$?
+  eq $RC 1 'a new order is refused'
+  isyes "[[ ! -f $BOOKDIR/orders/B.json ]]" 'and not made'
+  OUT=$(k order set A "summary=the design is at $(k files A)/design.md" 2>&1); RC=$?
+  eq $RC 0 "a path in the order book is accepted: $OUT"
+  OUT=$(k order set A 'step=2 plan: written to /tmpl and docs/designs/a.md' 2>&1); RC=$?
+  eq $RC 0 "a path that only resembles one is accepted: $OUT"
+  jqedit A '.notes = "/private/tmp/old"'
+  OUT=$(k order set A 'step=3 build' 2>&1); RC=$?
+  eq $RC 0 "an old value does not block another field: $OUT"
+}
+
+prune_keeps_the_files_folder() {
+  mkline; mkorder A > /dev/null; mkwt A
+  local d=$(k files A)
+  print -r -- plan > $d/plan.md
+  k order set A status=done pid=0 > /dev/null
+  k prune > /dev/null 2>&1
+  isyes "[[ ! -d $(wt A) ]]" 'prune removed the worktree'
+  isyes "[[ -f $d/plan.md ]]" 'the files folder stays'
+}
+
 # --- catering deployments ---------------------------------------------------------
 
 a_project_whose_rules_lack_docs_is_not_set_up() {
@@ -1829,6 +1881,19 @@ a_merged_pr_on_a_catering_order_closes_it_like_any_other() {
   eq "$(ord C question)" '' 'no planning question'
   has "$(<$TICKET_LOG)" "move C merged" 'ticket moved'
   isyes "[[ ! -d $(wt C) ]]" 'worktree removed'
+}
+
+a_merged_design_pr_returns_a_catering_order_to_its_implementation_plan() {
+  mkline; mkpr C 7; mkwt C
+  k order set C recipe=catering mode=co-write stage=design review=true 'review_why=catering: the design, out for approval' > /dev/null
+  setpr 7 MERGED u2
+  tick
+  eq "$(ord C status)" ready 'waits for its plan, not done'
+  eq "$(ord C stage)" implementation-plan stage
+  eq "$(ord C pr)" '' 'its merged PR is cleared'
+  eq "$(jq -r 'has("review_why") or has("verdict")' $BOOKDIR/orders/C.json)" false 'no PR state left'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C merged' $TICKET_LOG" 'the ticket stays open'
+  has "$(k status 2>&1)" 'write its implementation plan with /kitchen cook C' 'the catch-up says so'
 }
 
 a_merged_pr_on_a_catering_order_that_is_its_own_deployment_returns_it_to_wrap_up() {

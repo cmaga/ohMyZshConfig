@@ -11,9 +11,11 @@
 #   due.tsv            class due count: each class the catch-up lists until a promotion answers it
 #   log/               one log per session the scheduler starts
 #   notices.tsv        date text: events for the catch-up
+#   files/<T>/         the files an order names or a later session reads, one folder per ticket T; nothing deletes it
 #
 # Usage: a KEY may be an epic's key, for the order building it; a value written
-# @/absolute/path is read from that file.
+# @/absolute/path is read from that file. A value a session writes may not name a
+# temp folder or a worktree, since both die before the order.
 #   kitchen [status]                         this project: what waits on the user, what is ready to start, what happened since the last look
 #   kitchen review KEY|NUMBER [--line]       open the order's build session in this terminal to review its PR; --line prints the command instead
 #   kitchen signoff KEY ANSWER...            bring a dropped order back
@@ -26,6 +28,7 @@
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen baseline KEY|- [--done]          hold the project's base worktree for KEY's verify, checked out at the tip of KEY's base, and print its path; waits while another order holds it; --done frees it
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
+#   kitchen files KEY                        create and print the folder that keeps the files of KEY's ticket; a catering deployment shares the folder of the order that planned it
 #   kitchen order get KEY                    print the order
 #   kitchen order new KEY [field=value...]   create an order in the current project
 #   kitchen order part KEY [field=value...]  create the next order on KEY's ticket T in this project, T-<n>, after the previous part unless after= is given; prints its key
@@ -297,6 +300,23 @@ check_kv() { # DIR field=value [RECIPE]: die when order_set would refuse it; set
   return 0
 }
 
+# Files an order names outlive the session and the worktree, so a value naming either is refused at the door.
+refuse_dying() { # LINE-DIR KEY field=value...: die when a value names a temp folder or a worktree
+  local kv w root wt
+  local -a roots=(/tmp/ /private/tmp/ /var/folders/ /private/var/folders/ ${TMPDIR:+${TMPDIR%/}/})
+  wt=$(wt_dir $1 $2 2>/dev/null) && [[ -n $wt ]] && roots+=(${wt:h}/)
+  for kv in "${@:3}"; do
+    text_of "${kv#*=}"
+    for w in ${=REPLY//[\`\'\"()<>\[\]\{\},;|]/ }; do
+      [[ $w != $BOOK/* ]] || continue
+      [[ /$w != */.claude/worktrees/* ]] || die "${kv%%=*} names $w, which prune deletes: move the file into the folder kitchen.zsh files $2 prints and name it there"
+      for root in $roots; do
+        [[ $w != $root* ]] || die "${kv%%=*} names $w, which dies with the session: move the file into the folder kitchen.zsh files $2 prints and name it there"
+      done
+    done
+  done
+}
+
 order_set() { # KEY field=value...
   local f; f=$(need_order $1) || exit 1
   shift
@@ -361,6 +381,7 @@ order_part() { # KEY [field=value...]: create the next order on KEY's ticket T i
 
 decide() { # KEY DECISION EVIDENCE [--chef kept|changed]: a call made without the user, with what backs it; --chef logs a call the user made at the chef's table, and whether they kept the recommendation
   local f; f=$(need_order $1) || exit 1
+  refuse_dying ${f:h:h} $1 "decision=${2:?decision}" "evidence=${3:?evidence}"
   local d e took=
   text_of "${2:?decision}"; d=$REPLY
   text_of "${3:?evidence}"; e=$REPLY
@@ -370,6 +391,20 @@ decide() { # KEY DECISION EVIDENCE [--chef kept|changed]: a call made without th
   fi
   jq_write $f '.decisions = ((.decisions // []) + [{what: $d, evidence: $e} + (if $took == "" then {} else {by: "chef", took: $took} end)]) | .updated = $t' \
     --arg t "$(now_iso)" --arg d "$d" --arg e "$e" --arg took "$took"
+}
+
+files_cmd() { # KEY: create and print the folder that keeps the files of KEY's ticket; a catering deployment shares the folder of the order that planned it, and a KEY with no order is its own ticket in this project
+  local f=$(order_file ${1:?KEY}) c g dir t=$1
+  if [[ -n $f ]]; then
+    c=$(jq -r '.catering // ""' $f)
+    [[ -n $c ]] && g=$(order_file $c) && [[ -n $g ]] && f=$g
+    dir=${f:h:h} t=$(jq -r '.ticket // .key' $f)
+  else
+    local slug; slug=$(slug_here) || exit 1
+    dir=$BOOK/$slug
+  fi
+  mkdir -p $dir/files/$t || die "could not create $dir/files/$t"
+  print -- $dir/files/$t
 }
 
 calls() { # the user's calls at the chef's table in this project's last 20 orders that had one, and how many changed the recommendation
@@ -440,16 +475,26 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   print -- ok
 }
 
+# What an order holds about its PR, cleared when a merge hands the order on to its next PR.
+PR_STATE='.review, .review_why, .pr, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .merge_checked, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at'
+
 close_order() { # KEY: mark the order done, and move its ticket (catering's epic) with the merged moment once no other order on the ticket is open
   local f; f=$(need_order $1) || exit 1
-  # a catering order that was its own deployment goes back to its polish, which needs the documents in its worktree
+  # a catering design goes out alone for approval, and its plan is written only once it merged
+  if [[ $(jq -r .recipe $f) == catering && $(jq -r '.stage // ""' $f) == design ]]; then
+    order_set $1 stage=implementation-plan status=ready pid=0
+    jq_write $f "del($PR_STATE)"
+    print -- "$1: its design merged; write its implementation plan with /kitchen cook $1"
+    return 0
+  fi
+  # a catering order that was its own deployment goes back to its polish
   if [[ $(jq -r '.catering // ""' $f) == $1 && $(jq -r .recipe $f) != catering ]]; then
     # its deployment's merge counts in the deployment's mode, as each deployment of a larger plan does
     local mode=$(jq -r '.mode // "co-write"' $f) earned_as=
     [[ -z $(lock_reason ${f:h:h} $mode) ]] && earned_as=$mode
     order_set $1 recipe=catering mode=co-write stage=polish status=ready pid=0 earned_as=$earned_as
     # it then holds what a catering order holds at polish, so its docs PR starts clean
-    jq_write $f 'del(.catering, .deployment, .done_when, .review, .review_why, .pr, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .merge_checked, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at)'
+    jq_write $f "del(.catering, .deployment, .done_when, $PR_STATE)"
     print -- "$1: its deployment merged; polish it with /kitchen cook $1"
     return 0
   fi
@@ -1010,10 +1055,10 @@ order_cmd() {
   local f id
   case ${1:-} in
     get) f=$(need_order ${2:?KEY}) || exit 1; cat $f ;;
-    new) shift; local slug; slug=$(slug_here) || exit 1; order_new $slug "$@" ;;
-    part) order_part ${2:?KEY} "${@:3}" ;;
+    new) shift; local slug; slug=$(slug_here) || exit 1; refuse_dying $BOOK/$slug "$@"; order_new $slug "$@" ;;
+    part) local slug; slug=$(slug_here) || exit 1; refuse_dying $BOOK/$slug "${@:2}"; order_part ${2:?KEY} "${@:3}" ;;
     ticket) f=$(need_order ${2:?KEY}) || exit 1; order_ticket $f ;;
-    set) shift; order_set "$@" ;;
+    set) f=$(need_order ${2:?KEY}) || exit 1; refuse_dying ${f:h:h} "${@:2}"; order_set "${@:2}" ;;
     claim) claim ${2:?KEY} ;;
     next) order_next ${2:-} ;;
     base) if [[ ${2:?KEY} == - ]]; then base_of "$(git rev-parse --show-toplevel)"; else f=$(need_order $2) || exit 1; order_base $f; fi ;;
@@ -1389,11 +1434,12 @@ reap() { # SLUG: settle every session that ended since the last pass; stop one p
 }
 
 finish() { # SLUG KEY: the PR merged; close the order and clear its worktrees
-  close_order $2 >/dev/null
+  local said=$(close_order $2)
   local key epic st
   local f=$(need_order $2) project=$(jq -r .project $BOOK/$1/line.json)
   IFS=$'\x1f' read -r key epic st <<< "$(jq -r '[.key, (.epic // .key), .status] | join("\u001f")' $f)"
-  [[ $st == done ]] || { notice $BOOK/$1 "$2's deployment merged; polish it with /kitchen cook $2"; log "$1: $2 merged and waits for its polish"; return 0; }
+  # a catering order goes on after its design or its own deployment merged
+  [[ $st == done ]] || { notice $BOOK/$1 "$said"; log "$1: $said"; return 0; }
   land_order $project $BOOK/$1 $key $epic $st "" >/dev/null
   log "$1: $2 merged and closed"
 }
@@ -1487,6 +1533,7 @@ case ${1:-status} in
   stage) shift; stage "$@" ;;
   baseline) shift; baseline "$@" ;;
   filed) shift; filed "$@" ;;
+  files) shift; files_cmd "$@" ;;
   signoff) shift; signoff "$@" ;;
   pickup) shift; pickup "$@" ;;
   line) shift; line_cmd "$@" ;;

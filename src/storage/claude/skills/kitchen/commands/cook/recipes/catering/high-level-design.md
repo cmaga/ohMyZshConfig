@@ -6,7 +6,7 @@ Turns a ticket into a high level design (HLD) using the [high level design templ
 
 ## Rules
 
-- Keep it out of version control until [polish](polish.md) commits it.
+- Write it at `<design>` ([catering](catering.md), Documents) in this order's worktree. It is committed only once the user approves it.
 
 ## Steps
 
@@ -19,5 +19,6 @@ Turns a ticket into a high level design (HLD) using the [high level design templ
    - Every fact ends confirmed at `file:line`, by a run, or by a cited source.
 3. **Brainstorm.** Run the [arena](../../stations/arena.md) station in the background: each runner proposes, from what step 2 found, the direction at a high level (which systems exist and how they connect) and its alternatives. While it runs, ask the user how they would solve the problem, and discuss their ideas and approaches one point at a time.
 4. **Recommend.** Combine arena's result and what the discussion reached into one recommended solution. Send it at a high level: the direction, its basis, and each alternative with why it loses, what stays the same under it, and how that was checked. The agreed solution goes through the [interrogate](../../stations/interrogate.md) station before it is written, and each finding that survives is put to the user. Do not begin writing the HLD until the user gives their approval.
-5. **Write the HLD.** Fill every section of `<docs>/high-level-design.md` per the [technical writing](../../stations/technical-writing.md) and [unslop](../../stations/unslop.md) stations: plain language, no schemas or code, and as long as a reviewer needs and no longer. Keep the template's headings as written, title case included. A new deployment starts only when its work cannot ship until the one before is live. A question still open is put to the user now, so the finished HLD holds none.
-6. **The user's review.** The user reads and revises the finished HLD. On their approval, run `kitchen.zsh order set <KEY> stage=implementation-plan`, then go on to the [implementation plan](implementation-plan.md).
+5. **Write the HLD.** Fill every section of `<design>` per the [technical writing](../../stations/technical-writing.md) and [unslop](../../stations/unslop.md) stations: plain language, no schemas or code, and as long as a reviewer needs and no longer. Keep the template's headings as written, title case included. A new deployment starts only when its work cannot ship until the one before is live. A question still open is put to the user now, so the finished HLD holds none.
+6. **The user's review.** The user reads and revises the finished HLD.
+7. **Send it out alone.** On their approval, when it supersedes an earlier design, add under the earlier one's title: `Superseded by [<its title>](<its file>): <which decisions>.` Run `kitchen.zsh order set <KEY> stage=design design=<design> review=true "review_why=catering: the design, out for approval"`, commit the HLD and nothing else, and open it as a PR per [open a PR](../open-a-pr.md). The implementation plan waits until this PR merges, since review may still change the design.

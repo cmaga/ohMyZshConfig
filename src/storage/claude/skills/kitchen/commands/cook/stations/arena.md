@@ -9,7 +9,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
 3. Pick the runners. By default there are two, one on the judgment role and one on the other family role (Subagents in SKILL.md); the caller can name others. The Claude models (opus, sonnet, haiku, fable) are one family, and `deepseek-flash-agent` is the other. A seat that cannot start runs on its role's fallback, and you say so. If dropped seats leave fewer than two runners, add runners until there are two, or one when the caller named one. Run each added runner on a remaining runner's model, or on the session model when none remain, and say so. Spawn more runners when the arena covers multiple design directions. Use the same model N times when the work is generation-bound rather than judgment-sensitive.
-4. Give each candidate its own output location (`isolation: "worktree"` where the candidate writes into the repo, otherwise `arena-<slug>/candidate-<n>/` in the session's scratchpad directory), per the [separate before serializing shared state](../../../dependencies/principles/separate-before-serializing-shared-state.md) principle.
+4. Give each candidate its own output location (`isolation: "worktree"` where the candidate writes into the repo, otherwise `arena-<slug>/candidate-<n>/` in the folder `kitchen.zsh files <KEY>` prints, or in the session's scratchpad directory when there is no order), per the [separate before serializing shared state](../../../dependencies/principles/separate-before-serializing-shared-state.md) principle.
 
 ## Phase B: Fan out
 
