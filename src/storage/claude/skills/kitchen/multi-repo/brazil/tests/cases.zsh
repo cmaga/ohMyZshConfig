@@ -47,6 +47,10 @@ bzcommit() { # NAME PKG FILE LINE
   git -C $(bzpkg $1 $2) add -A; git -C $(bzpkg $1 $2) commit -q -m "change $3"
 }
 bztip() { git -C $BRAZIL_REMOTES/$1.git rev-parse $2 } # PKG BRANCH: the branch's tip on origin
+bzphased() { # K1 on Team/development with PkgA on mainline, and a phase on Team/prod in its own worktree K1-2 with PkgB on testing
+  kw $WS order new K1 status=ready recipe=feature mode=auto version_set=Team/development 'packages={"PkgA":"mainline"}' \
+    'phases=[{"branch":"K1"},{"branch":"K1-2","worktree":"K1-2","version_set":"Team/prod","packages":{"PkgB":"testing"},"check":""}]' > /dev/null 2>&1
+}
 
 # --- cases
 
@@ -249,4 +253,30 @@ handoff_opens_one_window_on_a_workspace_file_with_a_folder_per_package() {
   eq $RC 0 'exit code'
   eq "$(jq -c . $file 2>&1)" '{"folders":[{"path":"src/PkgA"},{"path":"src/PkgB"}]}' 'a folder per package, relative to the worktree'
   eq "$(<$CODE_LOG)" "-n $file" 'code opens the file once, in a new window, never a window per package'
+}
+
+an_order_in_phases_gets_a_worktree_per_version_set_and_works_across_them() {
+  bzws; bzphased
+  eq "$(kw $WS repos enter K1 2>/dev/null)" $WS/worktrees/K1 'enter prints the order'"'"'s own worktree'
+  has "$(cat $WS/worktrees/K1/packageInfo 2>&1)" 'versionSet = "Team/development"' 'it is pinned to the order'"'"'s version set'
+  has "$(cat $WS/worktrees/K1-2/packageInfo 2>&1)" 'versionSet = "Team/prod"' 'the phase'"'"'s worktree to its own'
+  eq "$(git -C $(bzpkg K1-2 PkgB) rev-parse --abbrev-ref HEAD 2>&1) $(git -C $(bzpkg K1-2 PkgB) rev-parse HEAD 2>&1)" "K1-2 $(bztip PkgB testing)" 'its package sits on a branch named after it, at its base'
+  isyes "[[ ! -e $WS/worktrees/K1/src/PkgB && ! -e $WS/worktrees/K1-2/src/PkgA ]]" 'each worktree holds only its own packages'
+  OUT=$(kw $(bzpkg K1 PkgA) each K1 -- git rev-parse --abbrev-ref HEAD 2>&1)
+  has "$OUT" '== PkgA' 'each runs in the order'"'"'s own worktree'
+  has "$OUT" '== PkgB@K1-2' 'and in the phase'"'"'s'
+  eq "$(kw $WS repos bases K1 2>&1)" $'PkgA\tmainline\nPkgB@K1-2\ttesting' 'bases lists both'
+  kw $WS repos check K1 > /dev/null 2>&1; eq $? 0 'check passes across both'
+  bzcommit K1 PkgA src/a.txt two; bzcommit K1-2 PkgB src/b.txt two
+  kw $(bzpkg K1 PkgA) order gated K1 > /dev/null 2>&1
+  has "$(jq -r .gated_head $BOOKDIR/orders/K1.json)" 'PkgB@K1-2: ' 'the gate records the phase'"'"'s package too'
+}
+
+prune_removes_every_worktree_of_an_order_in_phases() {
+  bzws; bzphased
+  kw $WS repos enter K1 > /dev/null 2>&1
+  kw $WS order set K1 status=done > /dev/null 2>&1
+  OUT=$(kw $WS prune 2>&1)
+  has "$OUT" 'removed K1-2' 'the phase'"'"'s worktree'
+  isyes "[[ ! -e $WS/worktrees/K1 && ! -e $WS/worktrees/K1-2 ]]" 'both are gone'
 }

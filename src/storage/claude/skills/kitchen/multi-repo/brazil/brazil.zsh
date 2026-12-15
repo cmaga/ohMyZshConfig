@@ -1,15 +1,16 @@
 #!/usr/bin/env zsh
 # The kitchen's Brazil multi-repo type. A project is a team's parent Brazil workspace: no version set, packages
 # checked out into src/ as orders need them. An order works in `brazil worktree` <ws>/worktrees/<name>, pinned to the
-# order's version_set, each package on its own base from the order's packages ({"<Package>": "<base>"}). The core
+# order's version_set, each package on its own base from the order's packages ({"<Package>": "<base>"}); a phase
+# on another version set names a worktree of its own, with its own version_set and packages. The core
 # finds this file from the line's `multi_repo` field and calls
 #
 #     brazil.zsh VERB PROJECT [ARG...]      rows and paths on stdout; a message on stderr and exit 1 on failure
 TYPE=brazil SUB=src/ WTS=worktrees
 source ${0:A:h:h}/lib.zsh
 
-order_vs() {
-  local v=$(jq -r '.version_set // ""' $1)
+order_vs() { # ORDER-FILE NAME: the version set worktree NAME is pinned to: its phase's when a phase names the worktree it mirrors, else the order's
+  local v=$(jq -r --arg n $(mirror $2) 'first((.phases // [])[] | select(.worktree == $n) | .version_set // empty) // .version_set // ""' $1)
   [[ $v == [A-Za-z0-9][A-Za-z0-9_.-]#/[A-Za-z0-9][A-Za-z0-9_.-]# ]] || die "the order needs version_set=<Group>/<Name>, not [$v]"
   print -r -- $v
 }
@@ -36,13 +37,12 @@ verb_remove() { # PROJECT NAME: delete worktree NAME and its branches, without q
   brazil worktree delete --workspace $1 --name $2 --force > /dev/null || die "brazil could not delete worktree $2, so it stays"
 }
 
-verb_enter() { # PROJECT ORDER-FILE [NAME]: make worktree NAME (the order's key by default) match the order, creating or repairing it; print its path
-  local key name vs wt pkg pinned; local -a add
+enter_one() { # PROJECT ORDER-FILE NAME: make worktree NAME match the order, creating or repairing it; print its path
+  local key name=$3 vs wt pkg pinned; local -a add
   key=$(order_key $2) || exit 1
-  name=${3:-$key}; valid_name $name
-  vs=$(order_vs $2) || exit 1
-  read_bases $2
-  (( $#BASE )) || die "order $key has no packages: kitchen.zsh order set $key packages=@<file>"
+  vs=$(order_vs $2 $name) || exit 1
+  read_bases $2 $name
+  (( $#BASE )) || die "order $key has no packages for worktree $name: kitchen.zsh order set $key packages=@<file>"
   wt=$(wt_of $1 $name)
   lock $1
   for pkg in ${(ok)BASE}; do [[ -e $wt/src/$pkg/.git ]] || add+=(-p $pkg); done
@@ -55,7 +55,7 @@ verb_enter() { # PROJECT ORDER-FILE [NAME]: make worktree NAME (the order's key 
   fi
   unlock
   # brazil starts each package's branch at the parent checkout's HEAD, so settle puts it on its base
-  settle $1 $key $name
+  settle $1 $2 $name
   print -r -- $wt
 }
 

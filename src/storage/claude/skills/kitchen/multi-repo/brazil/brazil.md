@@ -7,6 +7,7 @@ A team's parent Brazil workspace, made by `brazil ws create`: one directory with
 | `<ws>` | The project root, such as `~/dev/amz/<Team>`. Holds the project rules, the tracker config, and the verify skills. |
 | `<ws>/src/<Pkg>` | The project's checkout of each package, shared by every order. |
 | `<ws>/worktrees/<KEY>` | The order's worktree, a `brazil worktree` pinned to the order's `version_set`. Its `src/<Pkg>` are git worktrees of the checkouts, each on a branch named `<KEY>` that tracks its base. |
+| `<ws>/worktrees/<KEY>-<n>` | The worktree of a phase on another version set, pinned to the phase's `version_set`, each package on a branch named `<KEY>-<n>`. |
 | `<ws>/worktrees/verify-<KEY>` | The verifier's worktree, each package detached at the head of the order's branch. |
 
 ## Repos
@@ -21,9 +22,9 @@ An order carries `version_set=<Group>/<Name>` besides `packages`, and a package'
 2. `brazil vs print --versionSet <set>` gives the package's version in it.
 3. That version's page, `https://code.amazon.com/packages/<Pkg>/releases/<version>`, read with `ReadInternalWebsites`, names the branch the build came from. That branch is the package's base, and the page's lines are the evidence intake sends.
 
-One order is one version set, since its worktree is pinned to it. Packages that need two version sets are a ticket per version set, each its own order, proposed to the user at intake.
+A worktree is pinned to one version set, so an order whose packages need several is one order in phases ([multi-phase plan](../../commands/cook/recipes/multi-phase-plan.md)), a worktree per version set. The order's own `version_set` and `packages` are its first version set's. Each phase on another version set names in its `phases` entry its `worktree` (`<KEY>-<n>`), `version_set`, and `packages`. `kitchen.zsh repos enter <KEY>` makes every worktree, and `repos`, `each`, `check`, the gate's records, and prune cover them all, labelling a phase's package `<Pkg>@<worktree>`. Each version set's CR is its phase's PR, merged in the plan's order.
 
-A catering deployment whose packages span version sets splits the same way. The implementation plan lists the deployment's tickets under it, one per version set in merge order, each naming its version set, its packages, and the tasks it builds, with the skeleton split by package. File each as the plan's filing step files a deployment, for its own packages alone, `after` the one before it, and the next deployment waits on the last. An order with no part of the skeleton does its Remove phases, runs `kitchen.zsh order set <KEY> stage=build`, and hands on by mode. A plan whose only deployment needs a version set other than the catering order's still files an epic, since the catering worktree is made from the catering order's. At polish, add to the catering order only the packages of its own version set; read the others from the project's checkout at `origin/<base>`, and name each to the user with the docs it still needs. The PR description names the version set.
+A catering deployment whose packages span version sets is one deployment order in phases the same way. The implementation plan lists the deployment's version sets in merge order, each naming its packages and the tasks it builds, with the skeleton split by package, and the deployment's order carries them as its phases. A plan whose only deployment needs a version set other than the catering order's still files an epic, since the catering worktree is made from the catering order's. At polish, add to the catering order only the packages of its own version set; read the others from the project's checkout at `origin/<base>`, and name each to the user with the docs it still needs. The PR description names the version set.
 
 ## Gate
 

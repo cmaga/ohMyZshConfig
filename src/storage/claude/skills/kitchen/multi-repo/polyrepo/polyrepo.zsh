@@ -41,30 +41,30 @@ verb_remove() { # PROJECT NAME: delete worktree NAME and its branches, without q
   rm -rf ${wt:?}
 }
 
-verb_enter() { # PROJECT ORDER-FILE [NAME]: make worktree NAME (the order's key by default) match the order, creating or repairing it; print its path
-  local key name wt pkg own d
+enter_one() { # PROJECT ORDER-FILE NAME: make worktree NAME match the order, creating or repairing it; print its path
+  local key name=$3 wt pkg repo d br
   key=$(order_key $2) || exit 1
-  name=${3:-$key}; valid_name $name
-  read_bases $2
-  (( $#BASE )) || die "order $key has no packages: kitchen.zsh order set $key packages=@<file>"
+  read_bases $2 $name
+  (( $#BASE )) || die "order $key has no packages for worktree $name: kitchen.zsh order set $key packages=@<file>"
   wt=$(wt_of $1 $name)
   lock $1
   for pkg in ${(ok)BASE}; do
-    own=$1/$pkg d=$wt/$pkg
+    repo=$1/$pkg d=$wt/$pkg
     [[ -e $d/.git ]] && continue
-    [[ -d $own/.git ]] || die "$pkg is not a repository in $1: clone it there first"
-    git -C $own fetch -q origin $BASE[$pkg] 2>/dev/null || die "$pkg has no branch $BASE[$pkg] on origin: fix the order's packages"
-    if [[ $name != $key ]]; then
-      git -C $own rev-parse -q --verify "refs/heads/$key^{commit}" > /dev/null || die "$pkg has no branch $key: kitchen.zsh repos enter $key first"
-      git -C $own worktree add -q --detach $d $key 2>/dev/null || die "could not add $pkg to worktree $name"
-    elif git -C $own show-ref -q --verify refs/heads/$key; then
-      git -C $own worktree add -q $d $key 2>/dev/null || die "could not add $pkg to worktree $name on its branch $key"
+    [[ -d $repo/.git ]] || die "$pkg is not a repository in $1: clone it there first"
+    git -C $repo fetch -q origin $BASE[$pkg] 2>/dev/null || die "$pkg has no branch $BASE[$pkg] on origin: fix the order's packages"
+    if ! is_own $2 $name; then
+      br=$(mirror $name)
+      git -C $repo rev-parse -q --verify "refs/heads/$br^{commit}" > /dev/null || die "$pkg has no branch $br: kitchen.zsh repos enter $key first"
+      git -C $repo worktree add -q --detach $d $br 2>/dev/null || die "could not add $pkg to worktree $name"
+    elif git -C $repo show-ref -q --verify refs/heads/$name; then
+      git -C $repo worktree add -q $d $name 2>/dev/null || die "could not add $pkg to worktree $name on its branch $name"
     else
-      git -C $own worktree add -q -b $key $d origin/$BASE[$pkg] 2>/dev/null || die "could not add $pkg to worktree $name"
+      git -C $repo worktree add -q -b $name $d origin/$BASE[$pkg] 2>/dev/null || die "could not add $pkg to worktree $name"
     fi
   done
   unlock
-  settle $1 $key $name
+  settle $1 $2 $name
   print -r -- $wt
 }
 

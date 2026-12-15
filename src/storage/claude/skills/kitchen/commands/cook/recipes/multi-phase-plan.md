@@ -35,7 +35,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 ### Set the phases
 
-- [ ] On the go, run `kitchen.zsh order set <KEY> recipe=<recipe> mode=<mode> review=<true|false> phases=@<file> done_when=@<file>`. The recipe and mode build every phase, `review=true` with `review_why=@<file>` when any phase's Review gate has boxes, its phases one entry per phase section in merge order, each `{"branch": "<branch>", "check": "<the section's Phase check command, empty for the first>"}` and its `repo` in a project of several repos, and its done-when every section's Verify boxes as one JSON array, as written.
+- [ ] On the go, run `kitchen.zsh order set <KEY> recipe=<recipe> mode=<mode> review=<true|false> phases=@<file> done_when=@<file>`. The recipe and mode build every phase, `review=true` with `review_why=@<file>` when any phase's Review gate has boxes, its phases one entry per phase section in merge order, each `{"branch": "<branch>", "check": "<the section's Phase check command, empty for the first>"}`, with its `repo` in a project of several repos, and its `worktree`, `packages`, and anything else its type's doc names when it works apart from the order's own worktree, and its done-when every section's Verify boxes as one JSON array, as written.
 - [ ] Merge the phases in this order. <PR id> first, then <PR id> once <the outside step>.
 - [ ] Every phase's PR opens with the rest once the change is built, per the open a PR recipe, and each later PR merges only once `kitchen.zsh sample <KEY>` finds its check passing.
 - [ ] Hold the file boundaries. <PR id or class> touches only `<glob>`.

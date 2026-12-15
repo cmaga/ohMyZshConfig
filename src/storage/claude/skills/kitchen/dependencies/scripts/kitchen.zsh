@@ -879,7 +879,9 @@ current_pr() { # ORDER-FILE: the PR the order merges next: its first unmerged ph
 }
 
 rest_patch() { # BASE K PHASES [REF]: this repo's patch id once the order's first K phases merged, its change past the last of them here; fails while that branch is missing
-  local from=$(jq -r --argjson k $2 --arg r "${${REPO_LABEL:-}%/}" '[.[:$k][] | select((.repo // "") == "" or .repo == $r) | .branch] | last // ""' <<< $3)
+  # a row of a worktree a phase names is labelled <repo>@<worktree>, and a phase there matches only its rows
+  local from=$(jq -r --argjson k $2 --arg r "${${REPO_LABEL:-}%/}" '($r | split("@")) as $l
+    | [.[:$k][] | select(((.repo // "") == "" or .repo == $l[0]) and (.worktree // "") == ($l[1] // "")) | .branch] | last // ""' <<< $3)
   if [[ -n $from ]]; then git rev-parse -q --verify "$from^{commit}" > /dev/null || return 1; else from=origin/$1; fi
   git diff -U0 $from...${4:-HEAD} | git patch-id --stable | cut -d' ' -f1
 }
@@ -1209,20 +1211,28 @@ wt_dir() {
   if [[ -n $(ws_type $1) ]]; then ws_run $1 path $2; else print -- $(jq -r .project $1/line.json)/.claude/worktrees/$2; fi
 }
 
-land_ws() { # LINE-DIR KEY MERGED DRY: a multi-repo project's closed order: each repo's worktree lands as a lone repo's does, then the type removes what is left
-  local dir=$1 key=$2 merged=$3 dry=$4 rows= row label wt base common kept= wd=$(wt_dir $1 $2) vd=$(wt_dir $1 verify-$2)
+land_ws() { # LINE-DIR KEY MERGED DRY: a multi-repo project's closed order: each repo's worktree lands as a lone repo's does, then the type removes what is left of each worktree the order works in
+  local dir=$1 key=$2 merged=$3 dry=$4 rows= row label wt base common kept= wd=$(wt_dir $1 $2) n vd
+  local -a names=( ${(f)"$(ws_run $dir names $dir/orders/$key.json 2>/dev/null)"} )
+  (( $#names )) || names=($key)
   if [[ -d $wd ]] && ! rows=$(ws_run $dir repos $dir/orders/$key.json $wd); then print -- "  kept $key: its repos could not be listed"; kept=1; fi
   for row in ${(f)rows}; do
     IFS=$'\x1f' read -r label wt base <<< $row
     common=$(git -C $wt rev-parse --path-format=absolute --git-common-dir)
     land_worktree ${common:h} $wt "$dry" $dir "$merged" $base || kept=1
   done
-  [[ -d $wd && -z $kept && -z $dry ]] && ws_run $dir remove $key && print -- "  removed $key"
-  [[ -d $vd ]] || return 0
-  if [[ -n $dry ]]; then print -- "  would remove verify-$key"; return 0; fi
-  for wt in $vd/src/*(/N); do run_teardown $dir $wt; done
-  reap_orphans $vd
-  ws_run $dir remove verify-$key && print -- "  removed verify-$key"
+  if [[ -z $kept && -z $dry ]]; then
+    for n in $names; do [[ -d $(wt_dir $dir $n) ]] && ws_run $dir remove $n && print -- "  removed $n"; done
+  fi
+  for n in $names; do
+    vd=$(wt_dir $dir verify-$n)
+    [[ -d $vd ]] || continue
+    if [[ -n $dry ]]; then print -- "  would remove verify-$n"; continue; fi
+    for wt in $vd/src/*(/N); do run_teardown $dir $wt; done
+    reap_orphans $vd
+    ws_run $dir remove verify-$n && print -- "  removed verify-$n"
+  done
+  return 0
 }
 
 land_order() { # PROJECT DIR KEY EPIC STATUS DRY: remove the worktrees of a closed order
