@@ -100,6 +100,15 @@ Open it ready for review, never as a draft; on CRUX it stays a draft until Merge
 | GitHub    | `gh pr create --base {base} --head {head} --title "{title}" --body "{body}"`                                       |
 | Bitbucket | `bb pr create -p "$WS" --destination {base} --source {head} --title "{title}" --description "{body}" --close-source-branch` |
 
+### Depend on a PR
+
+Block a PR from merging until another PR merges.
+
+| Provider  | Command |
+| --------- | ------- |
+| GitHub    | None native: state `Merges after {upstream URL}` in the PR body |
+| Bitbucket | None native: state `Merges after {upstream URL}` in the PR body |
+
 ### Get PR
 
 | Provider  | Command                                     |
