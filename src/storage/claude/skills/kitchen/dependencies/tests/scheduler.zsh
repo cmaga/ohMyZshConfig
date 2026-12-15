@@ -157,6 +157,19 @@ gated() { kw $(wt A) order gated A > /dev/null }
 verdict() { kw $(wt A) order verdict A $1 notes > /dev/null }
 sample() { OUT=$(kw $(wt A) sample A 2>&1) }
 clean_change() { sampled; wtcommit A src/a.txt two; gated; verdict PASS }
+clean_overlap() { # a clean change whose base has since changed the same file, at its other end
+  local o=$CASE/other
+  git clone -q $CASE/origin.git $o 2>/dev/null
+  print -r -- $'1\n2\n3\n4\n5\n6\n7\n8\n9' > $o/src/lines.txt
+  git -C $o add -A; git -C $o commit -q -m lines; git -C $o push -q origin main 2>/dev/null
+  git -C $PROJ fetch -q origin
+  sampled
+  print -r -- top$'\n'"$(<$(wt A)/src/lines.txt)" > $(wt A)/src/lines.txt
+  git -C $(wt A) commit -q -am top
+  gated; verdict PASS
+  advance_base src/lines.txt
+}
+wt_paths() { git -C $PROJ worktree list --porcelain | grep '^worktree ' }
 
 # a multi-repo type named trip that logs every call and fails, so a case can tell whether the core asked any type
 tripwire() {
@@ -757,9 +770,14 @@ a_verdict_wakes_a_follow_session() {
 
 # --- sample -----------------------------------------------------------------------
 
-sample_says_rebase_when_the_base_changed_a_file_the_branch_changed() {
+sample_says_rebase_when_the_branch_no_longer_merges_cleanly_with_the_base() {
   sampled; wtcommit A src/a.txt two; advance_base src/a.txt
   sample; eq "$OUT" rebase output
+}
+
+sample_says_merge_check_when_the_base_changed_a_file_the_branch_changed_and_they_merge_clean() {
+  clean_overlap
+  sample; eq "$OUT" merge-check output
 }
 
 sample_says_rebase_when_the_base_changed_a_check() {
@@ -867,6 +885,84 @@ sample_says_no_for_a_clean_auto_change_whatever_else_waits() {
   eq "$OUT" no output
   eq "$(ord A review)" false 'no daily sample'
   eq "$(ord A sample)" '' 'no sample field'
+}
+
+sample_says_review_before_merge_check_for_a_change_that_waits_on_the_user() {
+  clean_overlap
+  k order set A review=true 'review_why=looks and feels' > /dev/null
+  sample; eq "$OUT" review 'the user comes first'
+  kw $(wt A) order approve A HEAD > /dev/null
+  sample; eq "$OUT" merge-check 'then the check, once they approved'
+}
+
+a_passed_merge_check_ends_sample_asking_for_that_base_tip_and_head() {
+  clean_overlap
+  OUT=$(kw $(wt A) merge-check A -- true 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(ord A merge_checked)" "$(git -C $(wt A) rev-parse origin/main):$(git -C $(wt A) rev-parse HEAD)" 'the base tip and head it passed on'
+  sample; eq "$OUT" no 'the pair passed'
+}
+
+sample_says_merge_check_again_once_the_base_moves_once_more() {
+  clean_overlap
+  kw $(wt A) merge-check A -- true > /dev/null 2>&1
+  advance_base other.txt
+  sample; eq "$OUT" merge-check 'a new base tip'
+}
+
+sample_says_merge_check_again_once_the_head_moves() {
+  clean_overlap
+  kw $(wt A) merge-check A -- true > /dev/null 2>&1
+  wtcommit A src/a.txt two; gated; verdict PASS
+  sample; eq "$OUT" merge-check 'a new head'
+}
+
+a_failing_merge_check_records_nothing_and_exits_nonzero() {
+  clean_overlap
+  local before=$(wt_paths)
+  OUT=$(kw $(wt A) merge-check A -- sh -c 'echo broke; exit 3' 2>&1); RC=$?
+  eq $RC 1 'exit code'
+  has "$OUT" broke 'the command'"'"'s output reaches the caller'
+  eq "$(ord A merge_checked)" '' 'nothing recorded'
+  sample; eq "$OUT" merge-check 'sample still asks'
+  eq "$(wt_paths)" $before 'no scratch worktree left'
+}
+
+a_merge_check_whose_merge_conflicts_records_nothing_and_exits_nonzero() {
+  sampled; wtcommit A src/a.txt two; advance_base src/a.txt
+  local before=$(wt_paths)
+  OUT=$(kw $(wt A) merge-check A -- true 2>&1); RC=$?
+  eq $RC 1 'exit code'
+  eq "$(ord A merge_checked)" '' 'nothing recorded'
+  eq "$(wt_paths)" $before 'no scratch worktree left'
+}
+
+merge_check_runs_the_command_on_the_merged_tree_with_the_head_and_the_base_tip() {
+  clean_overlap
+  print -r -- $'#!/bin/sh\nprintf "%s\\n" "$PR_HEAD" "$BASE_TIP" "$(head -n 1 src/lines.txt)" "$(tail -n 1 src/lines.txt)" "$(pwd)" > '$CASE/seen > $CASE/probe.sh
+  local before=$(wt_paths)
+  kw $(wt A) merge-check A -- sh $CASE/probe.sh > /dev/null 2>&1
+  local -a seen=( "${(@f)$(<$CASE/seen)}" )
+  eq $seen[1] "$(git -C $(wt A) rev-parse HEAD)" 'PR_HEAD is the branch head'
+  eq $seen[2] "$(git -C $(wt A) rev-parse origin/main)" 'BASE_TIP is the base tip'
+  eq $seen[3] top 'the tree holds the branch'"'"'s line'
+  eq $seen[4] "$(git -C $CASE/other show HEAD:src/lines.txt | tail -n 1)" 'and the base'"'"'s'
+  has $seen[5] kitchen-merge-check 'in a scratch tree'
+  isyes "[[ ! -d $seen[5] ]]" 'which is gone afterwards'
+  eq "$(wt_paths)" $before 'and no worktree is left'
+}
+
+merge_check_sends_the_commands_output_to_stderr() {
+  clean_overlap
+  eq "$(kw $(wt A) merge-check A -- echo loud 2>/dev/null)" '' 'stdout stays empty'
+  has "$(kw $(wt A) merge-check A -- echo loud 2>&1 >/dev/null)" loud 'stderr carries it'
+}
+
+merge_check_refuses_a_call_with_no_command() {
+  clean_overlap
+  OUT=$(kw $(wt A) merge-check A 2>&1); RC=$?
+  eq $RC 1 'exit code'
+  has "$OUT" 'usage: merge-check KEY -- CMD...' 'the usage'
 }
 
 the_users_approval_survives_a_clean_rebase() {
@@ -2101,7 +2197,30 @@ a_typed_orders_gate_protocol_runs_over_every_repo_against_its_own_base() {
   git clone -q $CASE/originB.git $CASE/other 2>/dev/null
   git -C $CASE/other checkout -q testing; print more >> $CASE/other/src/b.txt
   git -C $CASE/other commit -qam move; git -C $CASE/other push -q origin testing 2>/dev/null
-  eq "$(kw $WS sample A 2>&1)" rebase "B's base moved under a file B changed"
+  eq "$(kw $WS sample A 2>&1)" rebase "B's base and B changed the same lines of src/b.txt"
+}
+
+a_typed_orders_merge_check_runs_in_each_repo_and_sample_wants_a_pair_for_each() {
+  fakews; wsorder A; wswt A
+  wscommit A A src/a.txt two; wscommit A B src/b.txt two
+  kw $WS order gated A > /dev/null 2>&1; kw $WS order verdict A PASS notes > /dev/null 2>&1
+  eq "$(kw $WS sample A 2>&1)" no 'neither base has moved'
+  git clone -q $CASE/originB.git $CASE/other 2>/dev/null
+  git -C $CASE/other checkout -q testing; print more > $CASE/other/other.txt
+  git -C $CASE/other add -A; git -C $CASE/other commit -qm move; git -C $CASE/other push -q origin testing 2>/dev/null
+  eq "$(kw $WS sample A 2>&1)" merge-check 'B'"'"'s base moved and merges clean'
+  OUT=$(kw $WS merge-check A -- sh -c 'echo "$PR_HEAD $BASE_TIP" >> '$CASE/runs 2>&1); RC=$?
+  eq $RC 0 'exit code'
+  eq "$(<$CASE/runs)" "$(git -C $(wspkg A A) rev-parse HEAD) $(git -C $(wspkg A A) rev-parse origin/main)"$'\n'"$(git -C $(wspkg A B) rev-parse HEAD) $(git -C $(wspkg A B) rev-parse origin/testing)" 'it ran once in each repo with that repo'"'"'s head and base tip'
+  eq "$(ord A merge_checked)" "$(git -C $(wspkg A A) rev-parse origin/main):$(git -C $(wspkg A A) rev-parse HEAD) $(git -C $(wspkg A B) rev-parse origin/testing):$(git -C $(wspkg A B) rev-parse HEAD)" 'a pair per repo, with no repo label'
+  eq "$(kw $WS sample A 2>&1)" no 'every pair passed'
+  local recorded=$(ord A merge_checked)
+  git clone -q $CASE/originB.git $CASE/other2 2>/dev/null
+  git -C $CASE/other2 checkout -q testing; print again > $CASE/other2/again.txt
+  git -C $CASE/other2 add -A; git -C $CASE/other2 commit -qm again; git -C $CASE/other2 push -q origin testing 2>/dev/null
+  kw $WS merge-check A -- false > /dev/null 2>&1; RC=$?
+  eq $RC 1 'a failing command exits nonzero'
+  eq "$(ord A merge_checked)" $recorded 'and records nothing new'
 }
 
 a_rule_path_in_a_repo_waits_for_the_user() {

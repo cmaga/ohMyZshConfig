@@ -51,7 +51,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Run the repo's lint and typecheck once before the PR-facing push. Push with hooks on.
 - [ ] Hold the quality gate per the kitchen skill's `taste` command before review.
 - [ ] Triage every review bot comment skeptically, checking each claim against the code before acting on it.
-- [ ] Rebase onto the base branch before the PR opens, and again only when `kitchen.zsh sample <KEY>` prints `rebase`.
+- [ ] Rebase onto the base branch before the PR opens, and again only when `kitchen.zsh sample <KEY>` prints `rebase`, or the merge check it asks for fails.
 
 ### Verdict and merge, for every PR
 

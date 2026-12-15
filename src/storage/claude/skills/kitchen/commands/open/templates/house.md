@@ -19,6 +19,7 @@ What every change in this project follows, including the industry practices that
 How kitchen works this project.
 
 - **Gate:** `<one command that runs every enforcement script above and the project's other checks, fastest first, stopping at the first failure>`
+- **Merge check:** `<optional: a command run on the PR merged with the moved base, with $PR_HEAD and $BASE_TIP set; it covers what the base's new commits could break, usually the static checks plus the tests those commits reach. The Gate runs when this line is absent>`
 - **Reach:** touched lines | touched files | neighborhood, how far reviewers may tidy.
 - **Designs:** `<the folder that holds the high-level designs, e.g. docs/designs/>`
 - **Mutation:** stryker `<command that runs Stryker in this project>` | off: <reason>

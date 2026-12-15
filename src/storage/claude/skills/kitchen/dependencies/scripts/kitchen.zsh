@@ -46,7 +46,8 @@
 #   kitchen catch KEY|- TASTER CLASS NOTE [--chef]   log a review finding; prints promote, or climb TICKET, when due
 #   kitchen classes [TASTER]                 catch classes this project has seen
 #   kitchen promoted CLASS TICKET|-          record what answers a due promotion; - leaves it until its next catch
-#   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, or no
+#   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, merge-check, or no
+#   kitchen merge-check KEY -- CMD...        run CMD in a scratch merge of each repo's base into its head, $PR_HEAD and $BASE_TIP set; once every repo passes, sample stops asking until the base or the head moves
 #   kitchen line add PATH [--multi-repo TYPE] | list | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
 #   kitchen repos [VERB KEY [ARG...]]        the path of the line's multi-repo type doc, or its VERB run for the order KEY; path KEY [NAME] is where worktree NAME, the order's own by default, lives
 #   kitchen each KEY [--changed] -- CMD...   run CMD from the top of each repo the order works in, $BASE in it that repo's base; --changed skips a repo with no commit past its base
@@ -448,7 +449,7 @@ close_order() { # KEY: mark the order done, and move its ticket (catering's epic
     [[ -z $(lock_reason ${f:h:h} $mode) ]] && earned_as=$mode
     order_set $1 recipe=catering mode=co-write stage=polish status=ready pid=0 earned_as=$earned_as
     # it then holds what a catering order holds at polish, so its docs PR starts clean
-    jq_write $f 'del(.catering, .deployment, .done_when, .review, .review_why, .pr, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at)'
+    jq_write $f 'del(.catering, .deployment, .done_when, .review, .review_why, .pr, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .merge_checked, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at)'
     print -- "$1: its deployment merged; polish it with /kitchen cook $1"
     return 0
   fi
@@ -771,12 +772,45 @@ head_sha() { git rev-parse HEAD; }
 merge_base_sha() { git merge-base HEAD origin/$1; }
 fetch_base() { git fetch -q origin $1 2>/dev/null; }
 
-rebase_needed() { # BASE: prints rebase when the base moved under a file this branch changed, or under a check, so what would land was never tested
+rebase_needed() { # BASE: prints rebase when the base moved a check, or the branch no longer merges cleanly with it
   fetch_base $1
   local mb=$(merge_base_sha $1) moved
   [[ $mb == $(git rev-parse origin/$1) ]] && return 0
   moved=$(git diff --name-only $mb origin/$1)
-  if [[ -n $(comm -12 <(print -r -- $moved | sort) <(git diff --name-only $mb HEAD | sort)) ]] || print -r -- $moved | LC_ALL=C grep -qE "$CHECK_PATHS"; then print -- rebase; fi
+  # no grep -q: under pipefail it fails the pipe by quitting while print still writes a long list
+  if print -r -- $moved | LC_ALL=C grep -E "$CHECK_PATHS" >/dev/null || ! git merge-tree --write-tree origin/$1 HEAD >/dev/null 2>&1; then print -- rebase; fi
+}
+
+merge_check_needed() { # BASE CHECKED: prints merge-check when the base moved past this branch's merge base and CHECKED, the order's merge_checked, lacks this base tip and head
+  local tip=$(git rev-parse origin/$1)
+  [[ $(merge_base_sha $1) == $tip ]] && return 0
+  [[ " $2 " == *" $tip:$(git rev-parse HEAD) "* ]] || print -- merge-check
+}
+
+merge_check_in() { # BASE CMD...: run CMD in a scratch worktree at HEAD with origin/BASE merged in, PR_HEAD and BASE_TIP set, its output on stderr; prints the base tip and head it passed on, and removes the worktree whatever the result
+  local base=$1 tip head scratch rc
+  shift
+  fetch_base $base
+  tip=$(git rev-parse origin/$base) head=$(git rev-parse HEAD)
+  scratch=$(mktemp -d "${${TMPDIR:-/tmp}%/}/kitchen-merge-check.XXXXXX") || return 1
+  git worktree add -q --detach $scratch $head >&2 || { rmdir $scratch; return 1 }
+  git -C $scratch -c user.name=kitchen -c user.email=kitchen@localhost -c commit.gpgsign=false merge -q --no-ff --no-edit $tip >&2 &&
+    ( cd $scratch && export PR_HEAD=$head BASE_TIP=$tip && "$@" >&2 )
+  rc=$?
+  git worktree remove --force $scratch >/dev/null 2>&1 || { rm -rf $scratch; git worktree prune; }
+  (( rc )) && return $rc
+  print -- $tip:$head
+}
+
+merge_check() { # KEY -- CMD...: run CMD on the change merged with the base in each repo of the order; once every repo passes, record the base tips and heads it passed on as the order's merge_checked
+  local f; f=$(need_order ${1:?KEY}) || exit 1
+  local key=$1 pairs; local -a rows
+  shift
+  [[ ${1:-} == -- && $# -gt 1 ]] || die "usage: merge-check KEY -- CMD..."
+  shift
+  pairs=$(each_repo $f merge_check_in "$@") || exit 1
+  rows=( ${(f)pairs} ); rows=( ${rows#*: } )
+  order_set $key "merge_checked=${(j: :)rows}"
 }
 
 risk() { # BASE: why this checkout's change needs the user's eyes, one reason per line
@@ -800,7 +834,7 @@ flag_review() { # KEY REASON...: flag the order for the user's review; a reason 
   order_set $key review=true "review_why=$had"
 }
 
-sample() { # KEY: what this PR needs before it merges, run from its worktree: rebase, regate, fix, verify, review, or no
+sample() { # KEY: what this PR needs before it merges, run from its worktree: rebase, regate, fix, verify, review, merge-check, or no
   local f; f=$(need_order $1) || exit 1
   local now
   # with the order's commits undone for the user's review, no repo's HEAD holds the change until approve commits it
@@ -820,9 +854,10 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   [[ $(jq -r "$WORKTREE_REVIEW" $f) == true ]] && why+=("co-write: you review the whole change in its worktree")
   (( $#why )) && flag_review $1 $why
   # the user's approval holds while the change is the one they approved
-  if [[ $now == $(jq -r '.approved // "none"' $f) ]]; then print -- no
-  elif [[ $(jq -r .review $f) == true ]]; then print -- review
-  else print -- no; fi
+  [[ $now != $(jq -r '.approved // "none"' $f) && $(jq -r .review $f) == true ]] && { print -- review; return 0; }
+  # last, so the check runs right before the merge and not while the PR waits on anything else
+  [[ -n $(each_repo $f merge_check_needed "$(jq -r '.merge_checked // ""' $f)") ]] && { print -- merge-check; return 0; }
+  print -- no
 }
 
 order_next() { # [MODE]: key of the current project's oldest ready co-write or guided order, or of MODE, by when it became ready
@@ -1461,6 +1496,7 @@ case ${1:-status} in
   classes) shift; classes "$@" ;;
   promoted) shift; promoted "$@" ;;
   sample) shift; sample "$@" ;;
+  merge-check) shift; merge_check "$@" ;;
   house) shift; house_cmd "$@" ;;
   rules) shift; house_rules "${1:-$(project_root)}" ;;
   prune) shift; prune "$@" ;;
