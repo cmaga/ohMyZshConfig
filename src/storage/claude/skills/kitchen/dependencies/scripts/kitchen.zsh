@@ -31,13 +31,13 @@
 #   kitchen files KEY                        create and print the folder that keeps the files of KEY's ticket; a catering deployment shares the folder of the order that planned it
 #   kitchen order get KEY                    print the order
 #   kitchen order new KEY [field=value...]   create an order in the current project
-#   kitchen order part KEY [field=value...]  create the next order on KEY's ticket T in this project, T-<n>, after the previous part unless after= is given; prints its key
 #   kitchen order ticket KEY                 the tracker ticket the order works under: its ticket field, else its epic, else its key
 #   kitchen order set KEY field=value...     update fields
 #   kitchen order claim KEY                  mark the order as worked by this session; refused while another session's process holds it, and taken over when this session, resumed in a new process, claims it again; a session the user started holds it as theirs, and an auto order it takes back from pr-open becomes guided, except at the skeleton or calls stage
 #   kitchen order next [MODE]                key of the project's oldest ready co-write or guided order, or of MODE; skips an order whose ticket has another order cooking or with its PR open
 #   kitchen order base KEY|-                 the branch the order's work starts from and merges into; - for this repo's
 #   kitchen order pr KEY URL                 record the PR and hand it to the scheduler
+#   kitchen order merged KEY                 record that a phased order's next phase merged, once its PR reads merged; its last phase's merge closes the order instead
 #   kitchen order verify KEY                 hand the PR to the scheduler for a verdict from a session that did not write it
 #   kitchen order verdict KEY WORD NOTES [REASON...]  record PASS, PASS+NOTES, or FAIL for the change checked out here; each REASON is a Questions that hold a PR question that holds
 #   kitchen order gated KEY                  record the change the quality gate passed; run in the order's worktree
@@ -49,7 +49,7 @@
 #   kitchen catch KEY|- TASTER CLASS NOTE [--chef]   log a review finding; prints promote, or climb TICKET, when due
 #   kitchen classes [TASTER]                 catch classes this project has seen
 #   kitchen promoted CLASS TICKET|-          record what answers a due promotion; - leaves it until its next catch
-#   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, merge-check, or no
+#   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, merge-check, wait (a phased order's next check fails), or no
 #   kitchen merge-check KEY -- CMD...        run CMD in a scratch merge of each repo's base into its head, $PR_HEAD and $BASE_TIP set; once every repo passes, sample stops asking until the base or the head moves
 #   kitchen line add PATH [--multi-repo TYPE] | list | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
 #   kitchen repos [VERB KEY [ARG...]]        the path of the line's multi-repo type doc, or its VERB run for the order KEY; path KEY [NAME] is where worktree NAME, the order's own by default, lives
@@ -88,7 +88,7 @@ BASELINE_HOLD_MINUTES=90
 BASELINE_WAIT=${KITCHEN_BASELINE_WAIT:-480}
 
 # Fields stored as JSON; every other field is a string.
-typeset -A JSON_FIELDS=(earned 1 after 1 review 1 filed 1 retries 1 retry_after 1 pid 1 followed 1 done_when 1 steps 1 decisions 1 started 1 handled 1 handed 1 verify 1 verify_fails 1 verified_at 1 touched 1 stop_at 1 packages 1)
+typeset -A JSON_FIELDS=(earned 1 after 1 review 1 filed 1 retries 1 retry_after 1 pid 1 followed 1 done_when 1 steps 1 decisions 1 started 1 handled 1 handed 1 verify 1 verify_fails 1 verified_at 1 touched 1 stop_at 1 packages 1 phases 1)
 
 die() { print -u2 -- "kitchen: $*"; exit 1; }
 # Microseconds, so the catch-up can tell an event after the last look from one in the same second.
@@ -367,18 +367,6 @@ order_new() { # SLUG KEY [field=value...]
   return 0
 }
 
-order_part() { # KEY [field=value...]: create the next order on KEY's ticket T in the current project, T-<n> with n one past the highest part, after the previous part; prints its key
-  local slug; slug=$(slug_here) || exit 1
-  local f=$(order_file $1) t=$1 last
-  [[ -n $f ]] && t=$(order_ticket $f)
-  last=$(orders_json $slug | jq -r --arg t $t '[.[].key | select(startswith($t + "-")) | .[($t | length) + 1:] | select(test("^[1-9][0-9]*$")) | tonumber] | max // 0')
-  local -a after=()
-  # a field the caller passes comes later in order_new, so it replaces these
-  (( last )) && after=("after=[\"$t-$last\"]")
-  order_new $slug $t-$(( last + 1 )) "ticket=$t" $after "${@:2}"
-  print -- $t-$(( last + 1 ))
-}
-
 decide() { # KEY DECISION EVIDENCE [--chef kept|changed]: a call made without the user, with what backs it; --chef logs a call the user made at the chef's table, and whether they kept the recommendation
   local f; f=$(need_order $1) || exit 1
   refuse_dying ${f:h:h} $1 "decision=${2:?decision}" "evidence=${3:?evidence}"
@@ -476,7 +464,7 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
 }
 
 # What an order holds about its PR, cleared when a merge hands the order on to its next PR.
-PR_STATE='.review, .review_why, .pr, .pr_seen, .handed, .followed, .gated, .gated_head, .gated_base, .merge_checked, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at'
+PR_STATE='.review, .review_why, .pr, .pr_seen, .gate_wait, .handed, .followed, .gated, .gated_head, .gated_base, .merge_checked, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at'
 
 close_order() { # KEY: mark the order done, and move its ticket (catering's epic) with the merged moment once no other order on the ticket is open
   local f; f=$(need_order $1) || exit 1
@@ -879,6 +867,65 @@ flag_review() { # KEY REASON...: flag the order for the user's review; a reason 
   order_set $key review=true "review_why=$had"
 }
 
+# A phased order opens one PR per phase together and merges them in order, each later one once its phase's check
+# passes. Its phases field lists them in merge order, each {branch, repo (in a project of several repos), check, pr, merged}.
+
+next_phase() { # ORDER-FILE: the index of the order's first unmerged phase; empty when it has none left
+  jq -r '(.phases // []) | to_entries | map(select((.value.merged // false) | not)) | .[0].key // empty' $1
+}
+
+current_pr() { # ORDER-FILE: the PR the order merges next: its first unmerged phase's, else its own
+  jq -r '((.phases // []) | map(select((.merged // false) | not)) | .[0].pr // empty) // .pr // empty' $1
+}
+
+rest_patch() { # BASE K PHASES [REF]: this repo's patch id once the order's first K phases merged, its change past the last of them here; fails while that branch is missing
+  local from=$(jq -r --argjson k $2 --arg r "${${REPO_LABEL:-}%/}" '[.[:$k][] | select((.repo // "") == "" or .repo == $r) | .branch] | last // ""' <<< $3)
+  if [[ -n $from ]]; then git rev-parse -q --verify "$from^{commit}" > /dev/null || return 1; else from=origin/$1; fi
+  git diff -U0 $from...${4:-HEAD} | git patch-id --stable | cut -d' ' -f1
+}
+
+phase_ids() { # ORDER-FILE: the change's id, then the id of what is left once each earlier phase merged; stops at a phase branch it cannot read
+  local f=$1 phases=$(jq -c '.phases // []' $1) n k r
+  change_id $f || return 1
+  n=$(jq length <<< $phases)
+  for (( k = 1; k < n; k++ )); do
+    if [[ -z $(ws_type ${f:h:h}) ]]; then
+      r=$(rest_patch $(order_base $f) $k "$phases") || return 0
+    else
+      r=$(each_repo $f rest_patch $k "$phases") || return 0
+      r=$(print -r -- $r | git hash-object --stdin)
+    fi
+    print -- $r
+  done
+}
+
+covers() { # IDS ID: a recorded id, or a phased order's list of them, holds ID
+  [[ " $1 " == *" $2 "* ]]
+}
+
+widen() { # ORDER-FILE NOW: before a phased order's first merge, each id that holds the whole change also holds what is left after each earlier phase merges, so a clean merge keeps the gate, the verdict, and the approval
+  [[ $(next_phase $1) == 0 ]] || return 0
+  local ids field key=$(jq -r .key $1)
+  ids=$(phase_ids $1) || return 0
+  ids=${(j: :)${(f)ids}}
+  [[ $ids == *' '* ]] || return 0
+  for field in gated verdict_patch approved; do
+    [[ $(jq -r --arg f $field '.[$f] // ""' $1) == $2 ]] && order_set $key "$field=$ids"
+  done
+  return 0
+}
+
+check_passes() { # DIR CMD: CMD exits 0 in DIR within two minutes; one that hangs has not passed yet
+  ( cd $1 && exec bash -c "$2" ) < /dev/null > /dev/null 2>&1 &
+  local pid=$! i
+  for (( i = 0; i < 120; i++ )); do
+    kill -0 $pid 2>/dev/null || { wait $pid; return; }
+    sleep 1
+  done
+  kill_tree TERM $pid
+  return 1
+}
+
 sample() { # KEY: what this PR needs before it merges, run from its worktree: rebase, regate, fix, verify, review, merge-check, or no
   local f; f=$(need_order $1) || exit 1
   local now
@@ -886,9 +933,10 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   [[ -n $(jq -r '.review_head // ""' $f) ]] && { print -- review; return 0; }
   [[ -n $(each_repo $f rebase_needed) ]] && { print -- rebase; return 0; }
   now=$(change_id $f) || exit 1
-  [[ $now == $(jq -r '.gated // "none"' $f) ]] || { print -- regate; return 0; }
+  widen $f $now
+  covers "$(jq -r '.gated // ""' $f)" $now || { print -- regate; return 0; }
   # a verdict holds while the change is the one it checked; only a session that did not write the change gives one
-  if [[ $now == $(jq -r '.verdict_patch // "none"' $f) ]]; then
+  if covers "$(jq -r '.verdict_patch // ""' $f)" $now; then
     [[ $(jq -r '.verdict // ""' $f) == (FAIL|PASS+NOTES) ]] && { print -- fix; return 0; }
   else
     print -- verify; return 0
@@ -899,9 +947,16 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   [[ $(jq -r "$WORKTREE_REVIEW" $f) == true ]] && why+=("co-write: you review the whole change in its worktree")
   (( $#why )) && flag_review $1 $why
   # the user's approval holds while the change is the one they approved
-  [[ $now != $(jq -r '.approved // "none"' $f) && $(jq -r .review $f) == true ]] && { print -- review; return 0; }
+  ! covers "$(jq -r '.approved // ""' $f)" $now && [[ $(jq -r .review $f) == true ]] && { print -- review; return 0; }
   # last, so the check runs right before the merge and not while the PR waits on anything else
   [[ -n $(each_repo $f merge_check_needed "$(jq -r '.merge_checked // ""' $f)") ]] && { print -- merge-check; return 0; }
+  # a later phase merges only once the outside step its check names has happened; the scheduler runs it until then
+  local i=$(next_phase $f) check
+  if [[ -n $i ]] && (( i > 0 )); then
+    check=$(jq -r --argjson i $i '.phases[$i].check // ""' $f)
+    if [[ -n $check ]] && ! check_passes $PWD "$check"; then order_set $1 gate_wait=$i; print -- wait; return 0; fi
+  fi
+  [[ -z $(jq -r '.gate_wait // ""' $f) ]] || order_set $1 gate_wait=
   print -- no
 }
 
@@ -1056,7 +1111,6 @@ order_cmd() {
   case ${1:-} in
     get) f=$(need_order ${2:?KEY}) || exit 1; cat $f ;;
     new) shift; local slug; slug=$(slug_here) || exit 1; refuse_dying $BOOK/$slug "$@"; order_new $slug "$@" ;;
-    part) local slug; slug=$(slug_here) || exit 1; refuse_dying $BOOK/$slug "${@:2}"; order_part ${2:?KEY} "${@:3}" ;;
     ticket) f=$(need_order ${2:?KEY}) || exit 1; order_ticket $f ;;
     set) f=$(need_order ${2:?KEY}) || exit 1; refuse_dying ${f:h:h} "${@:2}"; order_set "${@:2}" ;;
     claim) claim ${2:?KEY} ;;
@@ -1064,10 +1118,23 @@ order_cmd() {
     base) if [[ ${2:?KEY} == - ]]; then base_of "$(git rev-parse --show-toplevel)"; else f=$(need_order $2) || exit 1; order_base $f; fi ;;
     pr) f=$(need_order ${2:?KEY}) || exit 1
         [[ $(jq -r .status $f) == 86 ]] && die "$2 was dropped"
-        local state seen=()
-        state=$(pr_state $(jq -r .project ${f:h:h}/line.json) $3)
+        local state seen=() cur
+        order_set $2 "pr=${3:?url}"
+        # a phased order's scheduler watches the PR it merges next
+        cur=$(current_pr $f)
+        state=$(pr_state $(jq -r .project ${f:h:h}/line.json) $cur)
         [[ $state == *$'\t'* ]] && seen=("pr_seen=${state#*$'\t'}")
-        order_set $2 "pr=${3:?url}" status=pr-open handed=$EPOCHSECONDS "${seen[@]}" ;;
+        order_set $2 status=pr-open handed=$EPOCHSECONDS "${seen[@]}" ;;
+    merged) f=$(need_order ${2:?KEY}) || exit 1
+        local i=$(next_phase $f) n url state
+        n=$(jq -r '(.phases // []) | length' $f)
+        [[ -n $i ]] && (( i < n - 1 )) || die "$2 has no earlier phase left to merge; the last one's merge closes it with kitchen.zsh order close $2"
+        url=$(jq -r --argjson i $i '.phases[$i].pr // ""' $f)
+        [[ -n $url ]] || die "phase $(( i + 1 )) of $2 has no PR"
+        state=$(pr_state $(jq -r .project ${f:h:h}/line.json) $url)
+        [[ ${state%%$'\t'*} == (MERGED|UNSUPPORTED) ]] || die "phase $(( i + 1 )) of $2 has not merged: $url"
+        jq_write $f '.phases[$i].merged = true | .pr_seen = "" | .followed = 0 | .updated = $t' --argjson i $i --arg t "$(now_iso)"
+        print -- "$2: phase $(( i + 1 )) merged; move the rest onto the base, push, and ask kitchen.zsh sample $2 again" ;;
     gated) f=$(need_order ${2:?KEY}) || exit 1; id=$(change_id $f) || exit 1
         order_set $2 "gated=$id" "gated_head=$(each_repo $f head_sha)" "gated_base=$(each_repo $f merge_base_sha)" ;;
     approve) f=$(need_order ${2:?KEY}) || exit 1
@@ -1099,7 +1166,7 @@ order_cmd() {
     close) close_order ${2:?KEY} ;;
     list) order_list ${2:-} ;;
     transcript) transcript ${2:?KEY} ${3:-} ;;
-    *) die "order get|new|part|ticket|set|claim|next|base|pr|verify|verdict|gated|approve|close|list|transcript" ;;
+    *) die "order get|new|ticket|set|claim|next|base|pr|merged|verify|verdict|gated|approve|close|list|transcript" ;;
   esac
 }
 
@@ -1447,11 +1514,20 @@ finish() { # SLUG KEY: the PR merged; close the order and clear its worktrees
 follow_prs() { # SLUG DRY: close merged PRs; wake the order's session when a PR changed
   local slug=$1 dry=$2 line=$BOOK/$1/line.json
   local project=$(jq -r .project $line) hours=$(jq -r .followup_hours $line)
-  local key pr seen followed verify reviewing state st upd
+  local key pr seen followed verify reviewing last check state st upd
+  # a phased order is watched through the PR it merges next, and through its check while a phase waits on one
   orders_json $slug | jq -r --arg us $'\x1f' '.[] | select(.status == "pr-open" and .pid == 0 and (.pr // "") != "")
-      | [.key, .pr, (if (.pr_seen // "") == "" then "-" else .pr_seen end), ((.followed // 0)|tostring),
-         (.verify // false | tostring), ((.review_head // "") != "" | tostring)] | join($us)' |
-  while IFS=$'\x1f' read -r key pr seen followed verify reviewing; do
+      | ((.phases // []) | map(select((.merged // false) | not))) as $left
+      | (($left[0].pr // null) // .pr) as $cur
+      | [.key, $cur, (if (.pr_seen // "") == "" then "-" else .pr_seen end), ((.followed // 0)|tostring),
+         (.verify // false | tostring), ((.review_head // "") != "" | tostring), ($cur == .pr | tostring),
+         (if (.gate_wait // "") == "" then "-" else (.phases[(.gate_wait | tonumber)].check // "-") end)] | join($us)' |
+  while IFS=$'\x1f' read -r key pr seen followed verify reviewing last check; do
+    if [[ $check != - ]]; then
+      if [[ -n $dry ]]; then print -- "$slug: would check $key's next phase"
+      elif check_passes $(wt_dir $BOOK/$slug $key) "$check"; then order_set $key gate_wait=; fire $slug $key follow pr-open ""; fi
+      continue
+    fi
     state=$(pr_state $project $pr)
     if [[ -z $state ]]; then log "$slug: could not read $pr; trying again next pass"; continue; fi
     st=${state%%$'\t'*} upd=${state#*$'\t'}
@@ -1459,7 +1535,9 @@ follow_prs() { # SLUG DRY: close merged PRs; wake the order's session when a PR 
     [[ $reviewing == true && $st == (OPEN|UNSUPPORTED) ]] && continue
     case $st in
       MERGED)
-        if [[ -n $dry ]]; then print -- "$slug: would close $key"
+        # an earlier phase's merge wakes a session to record it and move the rest onto the base
+        if [[ $last != true ]]; then [[ $upd == $seen ]] || fire $slug $key follow pr-open "$dry"
+        elif [[ -n $dry ]]; then print -- "$slug: would close $key"
         else finish $slug $key; fi ;;
       CLOSED) [[ -n $dry ]] || order_set $key status=86 "reason=PR closed without merging: $pr" ;;
       OPEN)

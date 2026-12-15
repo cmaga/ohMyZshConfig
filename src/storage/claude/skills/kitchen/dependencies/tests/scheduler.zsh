@@ -1479,55 +1479,11 @@ a_filed_follow_up_ticket_is_stored_on_the_order_and_shown_in_status() {
 
 # --- several orders on one ticket ---------------------------------------------------
 
-order_part_numbers_the_parts_sets_the_ticket_and_chains_each_after_the_one_before() {
-  mkline; mkorder A > /dev/null
-  eq "$(k order part A)" A-1 'the first part'
-  eq "$(k order part A)" A-2 'the second part'
-  eq "$(k order part A-2)" A-3 'a part names its own ticket'
-  eq "$(ord A-1 ticket)" A 'ticket on the first part'
-  eq "$(ord A-3 ticket)" A 'ticket on the third part'
-  eq "$(ord A-1 after)" '' 'nothing before the first part'
-  eq "$(ord A-2 after)" '["A-1"]' 'the second waits on the first'
-  eq "$(ord A-3 after)" '["A-2"]' 'the third waits on the second'
-  eq "$(ord A-1 status)" new 'a part starts as an order does'
-}
-
-order_part_takes_the_highest_numbered_part_and_ignores_other_keys() {
-  mkline; mkorder A > /dev/null
-  k order new A-5 > /dev/null; k order new A-fix > /dev/null; k order new A-007 > /dev/null; k order new B-9 > /dev/null
-  eq "$(k order part A)" A-6 'one past the highest number'
-  eq "$(ord A-6 after)" '["A-5"]' 'after the highest part'
-}
-
-order_part_of_a_ticket_with_no_order_takes_the_key_as_the_ticket() {
-  mkline
-  eq "$(k order part T9)" T9-1 'the first part'
-  eq "$(ord T9-1 ticket)" T9 'ticket'
-  eq "$(k order part T9)" T9-2 'the second part'
-}
-
-order_part_takes_the_fields_of_order_new_and_lets_after_be_overridden() {
-  mkline; mkorder A > /dev/null
-  k order part A > /dev/null
-  k order part A recipe=feature 'summary=second CR' 'after=[]' > /dev/null
-  eq "$(ord A-2 recipe)" feature 'recipe'
-  eq "$(ord A-2 summary)" 'second CR' 'summary'
-  eq "$(ord A-2 after)" '[]' 'the caller'"'"'s after replaces the chain'
-  eq "$(ord A-2 ticket)" A 'ticket'
-  k order part A status=ready recipe=feature mode=co-write review=true 'after=[]' > /dev/null
-  eq "$(ord A-3 status)" ready 'a part opens ready with no intake of its own'
-  isyes "[[ -n $(ord A-3 ready_at) ]]" 'and is stamped ready, so next orders it'
-  eq "$(k order next co-write)" A-3 'next starts it'
-  OUT=$(k order part A mode=sideways 2>&1); RC=$?
-  eq $RC 1 'a refused field refuses the part'
-  isyes "[[ ! -e $BOOKDIR/orders/A-4.json ]]" 'and leaves no stray order'
-}
-
 order_ticket_prints_the_ticket_an_order_works_under() {
   mkline; mkorder A > /dev/null; mkorder E epic=T9 > /dev/null; mkorder X epic=T9 ticket=T1 > /dev/null
-  k order part A > /dev/null
+  k order new A-1 ticket=A > /dev/null
   eq "$(k order ticket A)" A 'a plain order is its own ticket'
-  eq "$(k order ticket A-1)" A 'a part works under its ticket'
+  eq "$(k order ticket A-1)" A 'an order with a ticket field works under it'
   eq "$(k order ticket E)" T9 'an order that builds an epic works under the epic'
   eq "$(k order ticket T9)" T9 'found by its epic'
   eq "$(k order ticket X)" T1 'the ticket field comes before the epic'
@@ -1538,7 +1494,7 @@ order_ticket_prints_the_ticket_an_order_works_under() {
 
 closing_the_first_of_two_open_parts_leaves_the_ticket_alone_and_the_last_moves_it() {
   mkline
-  k order part T > /dev/null; k order part T > /dev/null
+  k order new T-1 ticket=T > /dev/null; k order new T-2 ticket=T > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null
   k order close T-1
   eq "$(ord T-1 status)" done 'the first part is done'
@@ -1550,7 +1506,7 @@ closing_the_first_of_two_open_parts_leaves_the_ticket_alone_and_the_last_moves_i
 
 no_part_but_the_last_touches_its_ticket() {
   mkline
-  k order part T > /dev/null; k order part T > /dev/null; k order part T > /dev/null
+  k order new T-1 ticket=T > /dev/null; k order new T-2 ticket=T > /dev/null; k order new T-3 ticket=T > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null; k order set T-2 pr=$(prurl 2) > /dev/null; k order set T-3 pr=$(prurl 3) > /dev/null
   k order close T-1; k order close T-2
   lacks "$(<$TICKET_LOG)" ' T ' 'two closes leave the ticket untouched'
@@ -1560,7 +1516,7 @@ no_part_but_the_last_touches_its_ticket() {
 
 a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
   mkline
-  k order part T > /dev/null; k order part T > /dev/null; k order part T > /dev/null
+  k order new T-1 ticket=T > /dev/null; k order new T-2 ticket=T > /dev/null; k order new T-3 ticket=T > /dev/null
   k order set T-2 status=86 reason=dropped > /dev/null; k order set T-3 status=done > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null
   k order close T-1
@@ -1570,7 +1526,7 @@ a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
 
 an_open_order_on_another_ticket_does_not_hold_the_move() {
   mkline; mkorder OTHER > /dev/null
-  k order part T > /dev/null
+  k order new T-1 ticket=T > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null
   k order close T-1
   has "$(<$TICKET_LOG)" "move T merged" 'the ticket moves'
@@ -1583,6 +1539,82 @@ a_catering_orders_epic_moves_while_its_deployments_are_open() {
   k order close C
   has "$(<$TICKET_LOG)" "move E1 merged" 'the epic moves'
   lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
+}
+
+# --- phases -----------------------------------------------------------------------
+
+phased() { # A in two phases, each PR open: phase 1 changes src/a.txt on branch A-p1, phase 2 adds src/b.txt on top and waits for tag v1
+  mkline; mkorder A status=pr-open > /dev/null; mkwt A
+  wtcommit A src/a.txt two
+  git -C $(wt A) branch -q A-p1
+  wtcommit A src/b.txt one
+  setpr 1 OPEN u1; setpr 2 OPEN u1
+  print -r -- "[{\"branch\":\"A-p1\",\"pr\":\"$(prurl 1)\"},{\"branch\":\"A\",\"pr\":\"$(prurl 2)\",\"check\":\"git ls-remote --exit-code origin refs/tags/v1\"}]" > $CASE/phases
+  k order set A phases=@$CASE/phases > /dev/null
+  k order pr A $(prurl 2) > /dev/null
+}
+merge_phase1() { # the base moves, phase 1 merges into it with a merge commit, and the rest moves onto it
+  advance_base other.txt
+  git -C $(wt A) push -q origin A-p1 2>/dev/null
+  git -C $CASE/other pull -q 2>/dev/null
+  git -C $CASE/other fetch -q origin A-p1 2>/dev/null
+  git -C $CASE/other merge -q --no-ff FETCH_HEAD -m 'merge phase 1' 2>/dev/null
+  git -C $CASE/other push -q origin main 2>/dev/null
+  git -C $(wt A) fetch -q origin
+  git -C $(wt A) rebase -q --onto origin/main A-p1 A 2>/dev/null
+}
+publish() { git -C $(wt A) tag v1 && git -C $(wt A) push -q origin v1 2>/dev/null }
+
+a_clean_merge_of_an_earlier_phase_keeps_the_gate_and_the_verdict() {
+  phased; gated; verdict PASS
+  sample; eq "$OUT" no 'the first phase merges once its verdict holds'
+  has "$(ord A gated)" ' ' 'the gate also holds what is left after the first phase'
+  merge_phase1; setpr 1 MERGED u2
+  OUT=$(k order merged A 2>&1)
+  has "$OUT" 'phase 1 merged' 'recorded'
+  eq "$(ord A phases | jq -r '.[0].merged')" true 'the phase reads merged'
+  sample; eq "$OUT" wait 'the second phase waits for its check'
+  eq "$(ord A gate_wait)" 1 'and the order says which phase waits'
+  publish
+  sample; eq "$OUT" no 'once the check passes, the verdict still covers the rest'
+  eq "$(ord A gate_wait)" '' 'the wait clears'
+}
+
+a_changed_line_after_a_phase_merge_needs_the_gate_again() {
+  phased; gated; verdict PASS; sample
+  merge_phase1; setpr 1 MERGED u2; k order merged A > /dev/null
+  wtcommit A src/b.txt more
+  sample; eq "$OUT" regate 'a new line is a new change'
+}
+
+order_merged_refuses_an_open_phase_and_the_last_one() {
+  phased
+  OUT=$(k order merged A 2>&1); RC=$?
+  eq $RC 1 'refused while its PR is open'
+  has "$OUT" 'phase 1 of A has not merged' 'says so'
+  setpr 1 MERGED u2; k order merged A > /dev/null
+  OUT=$(k order merged A 2>&1); RC=$?
+  eq $RC 1 'the last phase is closed, not recorded'
+  has "$OUT" 'order close A' 'and says how'
+}
+
+an_earlier_phase_merge_wakes_a_session_and_leaves_the_order_open() {
+  mode hang; phased
+  setpr 1 MERGED u2
+  tick; wait_calls 1
+  has "$OUT" 'proj: follow A' 'a session records the merge'
+  eq "$(ord A status)" pr-open 'the order stays open'
+}
+
+a_phase_waiting_on_its_check_wakes_a_session_once_the_check_passes() {
+  mode hang; phased
+  jqedit A '.phases[0].merged = true | .gate_wait = "1"'
+  tick
+  eq $(ncalls) 0 'no session while the check fails'
+  publish
+  tick; wait_calls 1
+  has "$OUT" 'proj: follow A' 'a session merges the phase'
+  eq "$(ord A gate_wait)" '' 'the wait clears'
 }
 
 # --- handoff ------------------------------------------------------------------------

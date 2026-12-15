@@ -14,8 +14,10 @@ Contents: Steps, Commits, Titles, The PR body, Size and stacks.
    2. Note `git rev-parse HEAD^{tree}`, `git fetch origin <base>`, then `git reset --soft $(git merge-base HEAD origin/<base>)` and commit per Commits. `git rev-parse HEAD^{tree}` must print what you noted.
    3. `git rebase origin/<base>`, resolving any conflict so both sides' intent survives.
    4. Run the `Gate` command from the project rules (`.claude/kitchen/house.md`). Red: fix, `git commit --amend --no-edit`, re-run only the failures each fix could change, then every failure once, then the full suite; a test that fails twice at the same step after a fix is a finding to trace, not one to rerun. Green: push through the `git-provider` skill (its Push operation).
+   - **A phased order** (its `phases`, set by its [multi-phase plan](multi-phase-plan.md)) folds into one commit per phase instead, in merge order, ending on the same tree, and points each phase's `branch` at its phase's commit, the last phase's being the order's own branch. Push every phase's branch.
    - **In a multi-repo project** (Projects of several repos in SKILL.md), run 4.1 through `kitchen.zsh each <KEY> --changed --` against `origin/\$BASE`, as [taste](../../taste/taste.md)'s multi-repo project bullet says, without `--run`. Do 4.2 and 4.3 in each repo with commits, against that repo's base: the subject is the PR's title in every repo, so the change reads as one, and the trailers are that repo's own latest contract trailers. Then run the Gate once, as the type's doc says under Gate; on red, fix in the repo that failed. On green, push each repo through the `git-provider` skill, in its several-repo form where the host has one (crux mode's several packages in one worktree), which does nothing before the PR exists.
 5. **Open the PR** through the `git-provider` skill (its Create PR operation, which says whether it starts ready or as a draft), targeting `<base>`, with a title and body per the sections below written through the [technical writing](../stations/technical-writing.md) and [unslop](../stations/unslop.md) stations. Record it with `kitchen.zsh order set <KEY> pr=<url>` and move the ticket with the `review` moment.
+   - **A phased order** opens every phase's PR now, in merge order: the first targets the base, and each later one the branch of the phase before it in the same repo, else its repo's base. Record each PR in its phase with `kitchen.zsh order set <KEY> phases=@<file>` and the last as `pr`. Each description lists every PR, the merge order, and each later phase's check, and a follow pass reads the comments and checks of every PR.
    - **In a multi-repo project**, `kitchen.zsh repos check <KEY>` must exit 0 first, so every repo tracks its own base. Run the `git-provider` skill's host detection from a repo's directory. Where the host has a several-repo form, open one PR across the repos with it. Otherwise, or where that form falls back to one PR per base, the order has several PRs: open them in merge order, each repo's after the repos it builds against, record the last as `pr`, and list every PR of the order in each description. Each description adds a heading per repo with what changed in it and its base, and any field the type's doc names under Bases. Push and Merge then run once per PR, and a follow pass reads the comments and checks of every PR the description lists, not only `pr`.
 6. Run the [merge](merge.md) recipe. The final review's verdict covers the PR while the fold and rebase changed no line; when they did, `sample` prints `regate` or `verify` first, and the PR goes to the user only when `sample` prints `review`.
 
@@ -29,7 +31,7 @@ Commit liberally while working; those commits save work and never reach the base
 - Body: a few lines on what the change does, not how it got there.
 - Trailers: when the branch has a contract commit, end with that latest contract commit's trailers (`git log -1 --format='%(trailers)' <sha>`), which restate the whole contract.
 
-A change that needs two commits to read is two PRs, per Size and stacks. A move whose files also change goes in its own PR first, so git still follows the rename.
+A move whose files also change goes first, as a phase of its own with no check, so git still follows the rename.
 
 ## Titles
 
@@ -41,6 +43,6 @@ Fill the project's `.claude/kitchen/pr-body.md` when it exists, else the [defaul
 
 ## Size and stacks
 
-Prefer several narrow PRs to one large one; an order whose change splits cleanly becomes, at intake, a [multi-phase plan](multi-phase-plan.md). A stack is a chain of base branches: the root PR targets the base, and each child branch rebases onto its parent's exact tip and targets the parent's branch (Create PR through the `git-provider` skill with the parent's branch as its base). Branch from the base only for independent work.
+An order splits into several PRs only as its repos or its phases do ([multi-phase plan](multi-phase-plan.md)). A stack is a chain of base branches: the root PR targets the base, and each child branch rebases onto its parent's exact tip and targets the parent's branch (Create PR through the `git-provider` skill with the parent's branch as its base). Branch from the base only for independent work.
 
 **Reply:** the PR link as a full URL, what it changes for whom, and whether it waits on the user's review.
