@@ -4,7 +4,9 @@
 # only through this script, so the format lives in one place.
 #
 # State lives in ~/.claude-artifacts/workflows/kitchen/<slug>/ (user lifecycle):
-#   line.json          project path, capacity, and the unlock thresholds guided_after and auto_after
+#   line.json          project path, capacity, the unlock thresholds guided_after and auto_after, and ticket_rules:
+#                      {EVENT: {"to": COLUMN, "from": [COLUMN...]}}, the board column each event moves the ticket to, from only
+#                      the columns listed (any, when from is absent); the columns are those ticket.zsh columns prints
 #   orders/<KEY>.json  one order per PR; its ticket field names the tracker ticket it works under, its own key when absent
 #   catches.tsv        date key taster class note source
 #   promoted.tsv       class ticket time
@@ -29,6 +31,10 @@
 #   kitchen baseline KEY|- [--done]          hold the project's base worktree for KEY's verify, checked out at the tip of KEY's base, and print its path; waits while another order holds it; --done frees it
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen files KEY                        create and print the folder that keeps the files of KEY's ticket; a catering deployment shares the folder of the order that planned it
+#   kitchen ticket TICKET EVENT              move the ticket by this line's rule for EVENT: started (cook claims it), in_review (a PR opens),
+#                                            merged (its last open order merges), or dropped (the user drops it as stale); a ticket in a
+#                                            column the rule does not move from, or an event with no rule, stays where it is; exit 2 when
+#                                            the line has no ticket rules
 #   kitchen order get KEY                    print the order
 #   kitchen order new KEY [field=value...]   create an order in the current project
 #   kitchen order ticket KEY                 the tracker ticket the order works under: its ticket field, else its epic, else its key
@@ -42,7 +48,7 @@
 #   kitchen order verdict KEY WORD NOTES [REASON...]  record PASS, PASS+NOTES, or FAIL for the change checked out here; each REASON is a Questions that hold a PR question that holds
 #   kitchen order gated KEY                  record the change the quality gate passed; run in the order's worktree
 #   kitchen order approve KEY COMMIT         record the change the user approved; it holds while the change stays the same; in a multi-repo project, or while handoff has the order's commits undone, COMMIT is HEAD, and the latter first commits what the user staged
-#   kitchen order close KEY                  mark the order done, and move its ticket with the merged moment once no other order on the ticket is open
+#   kitchen order close KEY                  mark the order done, and fire its ticket's merged event once no other order on the ticket is open
 #   kitchen order list [STATUS]              this project's orders, or those with that status
 #   kitchen order transcript KEY [--conversation]  path of the order's last session transcript; --conversation prints only what the user and the session said
 #   kitchen decide KEY "decision: why" EVIDENCE [--chef kept|changed]  log a call made without the user, with what backs it; --chef logs one the user made, and whether they kept the recommendation
@@ -51,7 +57,7 @@
 #   kitchen promoted CLASS TICKET|-          record what answers a due promotion; - leaves it until its next catch
 #   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, merge-check, wait (a phased order's next check fails), or no
 #   kitchen merge-check KEY -- CMD...        run CMD in a scratch merge of each repo's base into its head, $PR_HEAD and $BASE_TIP set; once every repo passes, sample stops asking until the base or the head moves
-#   kitchen line add PATH [--multi-repo TYPE] | list | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
+#   kitchen line add PATH [--multi-repo TYPE] | list | get SLUG | set SLUG field=value... | pause SLUG | resume SLUG | rm SLUG
 #   kitchen repos [VERB KEY [ARG...]]        the path of the line's multi-repo type doc, or its VERB run for the order KEY; path KEY [NAME] is where worktree NAME, the order's own by default, lives
 #   kitchen each KEY [--changed] -- CMD...   run CMD from the top of each repo the order works in, $BASE in it that repo's base; --changed skips a repo with no commit past its base
 #   kitchen house [PATH]                     whether the project is set up: its project rules hold the review and docs sections
@@ -466,7 +472,29 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
 # What an order holds about its PR, cleared when a merge hands the order on to its next PR.
 PR_STATE='.review, .review_why, .pr, .pr_seen, .gate_wait, .handed, .followed, .gated, .gated_head, .gated_base, .merge_checked, .approved, .verify, .verdict, .verdict_notes, .verdict_review, .verdict_patch, .verdict_head, .verify_fails, .verified_at'
 
-close_order() { # KEY: mark the order done, and move its ticket (catering's epic) with the merged moment once no other order on the ticket is open
+ticket_event() { # LINE-DIR TICKET EVENT: move the ticket by the line's rule for EVENT and say what happened; exit 2 when the line has no rules
+  local line=$1/line.json rule to now
+  jq -e 'has("ticket_rules")' $line >/dev/null || { print -u2 -- "the line sets no ticket rules; run /kitchen open to set them"; return 2; }
+  rule=$(jq -c --arg e $3 '.ticket_rules[$e] // empty' $line)
+  [[ -n $rule ]] || { print -- "$2: no $3 rule, left where it is"; return 0; }
+  to=$(jq -r .to <<< $rule)
+  local project=$(jq -r .project $line)
+  if jq -e 'has("from")' <<< $rule >/dev/null; then
+    now=$(cd $project && $TICKET column $2 < /dev/null) || return 1
+    [[ $now == $to ]] && { print -- "$2: already in $to"; return 0; }
+    jq -e --arg c "$now" '.from | index($c)' <<< $rule >/dev/null || { print -- "$2: in $now, which $3 does not move from; left there"; return 0; }
+  fi
+  ( cd $project && $TICKET move $2 $to < /dev/null ) || return 1
+  print -- "$2: moved to $to"
+}
+
+ticket_cmd() { # TICKET EVENT
+  [[ ${2:-} == (started|in_review|merged|dropped) ]] || die "ticket TICKET started|in_review|merged|dropped"
+  local slug; slug=$(slug_here) || exit 1
+  ticket_event $BOOK/$slug $1 $2
+}
+
+close_order() { # KEY: mark the order done, and fire its ticket's (catering's epic's) merged event once no other order on the ticket is open
   local f; f=$(need_order $1) || exit 1
   # a catering design goes out alone for approval, and its plan is written only once it merged
   if [[ $(jq -r .recipe $f) == catering && $(jq -r '.stage // ""' $f) == design ]]; then
@@ -486,12 +514,17 @@ close_order() { # KEY: mark the order done, and move its ticket (catering's epic
     print -- "$1: its deployment merged; polish it with /kitchen cook $1"
     return 0
   fi
-  local project=$(jq -r .project ${f:h:h}/line.json) ticket=$(order_ticket $f)
+  local ticket=$(order_ticket $f)
   local pr=$(jq -r '.pr // empty' $f)
   local open=$(orders_json ${f:h:h:t} | jq -r --arg k $(jq -r .key $f) --arg t $ticket "$TICKET_OF"'
     map(select(ticket_of == $t and .key != $k and .status != "done" and .status != "86") | .key) | join(", ")')
-  if [[ -z $open ]] && ! ( cd $project && $TICKET move $ticket merged < /dev/null >/dev/null 2>>${f:h:h}/log/ticket.log ); then
-    notice ${f:h:h} "could not move $ticket with the merged moment; see log/ticket.log"
+  if [[ -z $open ]]; then
+    ticket_event ${f:h:h} $ticket merged >/dev/null 2>>${f:h:h}/log/ticket.log
+    case $? in
+      0) ;;
+      2) notice ${f:h:h} "$ticket was not moved for its merge: the line sets no ticket rules; run /kitchen open to set them" ;;
+      *) notice ${f:h:h} "could not move $ticket for its merge; see log/ticket.log" ;;
+    esac
   fi
   # a catering order's mode is only the default, so its docs PR unlocks nothing
   local earned=true
@@ -656,6 +689,7 @@ line_cmd() {
   case ${1:-list} in
     add) shift; line_add "$@" ;;
     list) for f in $BOOK/*/line.json(N); do jq -r --arg s ${f:h:t} '"\($s)\t\(.project)\t\(if .paused then "paused" else "on" end)"' $f; done ;;
+    get) f=$BOOK/${2:?slug}/line.json; [[ -f $f ]] || die "no line $2"; jq . $f ;;
     set)
       f=$BOOK/${2:?slug}/line.json; [[ -f $f ]] || die "no line $2"
       local kv
@@ -668,7 +702,7 @@ line_cmd() {
       f=$BOOK/${2:?slug}/line.json; [[ -f $f ]] || die "no line $2"
       jq_write $f '.paused = $p' --argjson p $([[ $1 == pause ]] && print true || print false) ;;
     rm) [[ -d $BOOK/${2:?slug} ]] || die "no line $2"; rm -rf $BOOK/$2 ;;
-    *) die "line add|list|set|pause|resume|rm" ;;
+    *) die "line add|list|get|set|pause|resume|rm" ;;
   esac
 }
 
@@ -1622,6 +1656,7 @@ case ${1:-status} in
   baseline) shift; baseline "$@" ;;
   filed) shift; filed "$@" ;;
   files) shift; files_cmd "$@" ;;
+  ticket) shift; ticket_cmd "$@" ;;
   signoff) shift; signoff "$@" ;;
   pickup) shift; pickup "$@" ;;
   line) shift; line_cmd "$@" ;;

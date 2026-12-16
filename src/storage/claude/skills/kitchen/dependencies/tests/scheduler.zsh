@@ -71,7 +71,7 @@ fresh() {
   local t
   for t in ${HERE:h:h}/multi-repo/*/tests/stubs/*(N:t); do cp $HERE/stubs/forbidden $SB/bin/$t; done
   export KITCHEN_BOOK=$CASE/book OC_CALLS=$CASE/oc.calls OC_MODE=$CASE/oc.mode GH_STATE=$CASE/gh
-  export TICKET_LOG=$CASE/ticket.log CODE_LOG=$CASE/code.log OPEN_LOG=$CASE/open.log VICTIM_FILE=$CASE/victim.pid
+  export TICKET_LOG=$CASE/ticket.log TICKET_COLUMN=$CASE/ticket.column CODE_LOG=$CASE/code.log OPEN_LOG=$CASE/open.log VICTIM_FILE=$CASE/victim.pid
 }
 
 k() { ( cd $PROJ && zsh $KITCHEN "$@" ) }
@@ -108,9 +108,9 @@ t.join()' < /dev/null > $VICTIM_FILE 2>/dev/null & )
   return 1
 }
 
-mkline() { # [field=value...]
+mkline() { # [field=value...]: a line whose merged event moves a ticket to Done from any column
   k line add $PROJ > /dev/null
-  k line set proj guided_after=0 auto_after=0 "$@"
+  k line set proj guided_after=0 auto_after=0 'ticket_rules={"merged":{"to":"Done"}}' "$@"
   today_str > $BOOKDIR/.pruned
 }
 mkorder() { k order new "$1" status=ready recipe=feature mode=auto "${@:2}" }
@@ -719,7 +719,7 @@ a_merged_pr_closes_the_order_and_clears_its_worktree() {
   setpr 7 MERGED u2
   tick
   eq "$(ord A status)" done status
-  has "$(<$TICKET_LOG)" "move A merged" 'ticket moved with the merged moment'
+  has "$(<$TICKET_LOG)" "move A Done" 'ticket moved by the merged rule'
   lacks "$(<$TICKET_LOG)" 'Merged:' 'the move posts no comment'
   isyes "[[ ! -d $(wt A) ]]" 'worktree removed'
 }
@@ -1501,7 +1501,7 @@ closing_the_first_of_two_open_parts_leaves_the_ticket_alone_and_the_last_moves_i
   lacks "$(<$TICKET_LOG)" 'comment T' 'nothing is posted on the ticket'
   lacks "$(<$TICKET_LOG)" 'move T' 'the ticket stays where it is'
   k order close T-2
-  has "$(<$TICKET_LOG)" "move T merged" 'the last part moves it'
+  has "$(<$TICKET_LOG)" "move T Done" 'the last part moves it'
 }
 
 no_part_but_the_last_touches_its_ticket() {
@@ -1511,7 +1511,7 @@ no_part_but_the_last_touches_its_ticket() {
   k order close T-1; k order close T-2
   lacks "$(<$TICKET_LOG)" ' T ' 'two closes leave the ticket untouched'
   k order close T-3
-  has "$(<$TICKET_LOG)" "move T merged" 'the last part moves it'
+  has "$(<$TICKET_LOG)" "move T Done" 'the last part moves it'
 }
 
 a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
@@ -1520,7 +1520,7 @@ a_dropped_or_done_order_on_the_ticket_does_not_hold_its_move() {
   k order set T-2 status=86 reason=dropped > /dev/null; k order set T-3 status=done > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null
   k order close T-1
-  has "$(<$TICKET_LOG)" "move T merged" 'the ticket moves'
+  has "$(<$TICKET_LOG)" "move T Done" 'the ticket moves'
   lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
 }
 
@@ -1529,7 +1529,7 @@ an_open_order_on_another_ticket_does_not_hold_the_move() {
   k order new T-1 ticket=T > /dev/null
   k order set T-1 pr=$(prurl 1) > /dev/null
   k order close T-1
-  has "$(<$TICKET_LOG)" "move T merged" 'the ticket moves'
+  has "$(<$TICKET_LOG)" "move T Done" 'the ticket moves'
 }
 
 a_catering_orders_epic_moves_while_its_deployments_are_open() {
@@ -1537,7 +1537,7 @@ a_catering_orders_epic_moves_while_its_deployments_are_open() {
   mkorder C recipe=catering epic=E1 pr=$(prurl 1) > /dev/null
   mkorder D mode=manual catering=E1 > /dev/null
   k order close C
-  has "$(<$TICKET_LOG)" "move E1 merged" 'the epic moves'
+  has "$(<$TICKET_LOG)" "move E1 Done" 'the epic moves'
   lacks "$(<$TICKET_LOG)" comment 'with no comment instead'
 }
 
@@ -1615,6 +1615,46 @@ a_phase_waiting_on_its_check_wakes_a_session_once_the_check_passes() {
   tick; wait_calls 1
   has "$OUT" 'proj: follow A' 'a session merges the phase'
   eq "$(ord A gate_wait)" '' 'the wait clears'
+}
+
+# --- ticket events ----------------------------------------------------------------
+
+an_event_moves_the_ticket_only_from_the_columns_its_rule_names() {
+  mkline 'ticket_rules={"started":{"to":"In Progress","from":["To Do"]}}'
+  print -r -- 'To Do' > $TICKET_COLUMN
+  OUT=$(k ticket T started)
+  has "$(<$TICKET_LOG)" 'move T In Progress' 'moved from a column the rule names'
+  has "$OUT" 'T: moved to In Progress' 'says so'
+  print -r -- 'Needs Review' > $TICKET_COLUMN; rm $TICKET_LOG
+  OUT=$(k ticket T started)
+  lacks "$(<$TICKET_LOG)" 'move' 'a ticket past the rule stays'
+  has "$OUT" 'in Needs Review' 'and says where it is'
+  print -r -- 'In Progress' > $TICKET_COLUMN; rm $TICKET_LOG
+  OUT=$(k ticket T started)
+  lacks "$(<$TICKET_LOG)" 'move' 'a ticket already there stays'
+  has "$OUT" 'already in In Progress' 'and says so'
+}
+
+an_event_with_no_rule_leaves_the_ticket_alone() {
+  mkline
+  OUT=$(k ticket T in_review); RC=$?
+  eq $RC 0 'not an error'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move' $TICKET_LOG" 'nothing moves'
+  has "$OUT" 'no in_review rule' 'says so'
+  OUT=$(k ticket T shipped 2>&1); RC=$?
+  eq $RC 1 'an unknown event is refused'
+}
+
+a_line_without_ticket_rules_moves_no_ticket_and_says_so() {
+  mkline; lineedit 'del(.ticket_rules)'
+  OUT=$(k ticket T started 2>&1); RC=$?
+  eq $RC 2 'the event exits 2'
+  has "$OUT" 'no ticket rules' 'and names what is missing'
+  mkorder T pr=$(prurl 1) > /dev/null
+  k order close T
+  eq "$(ord T status)" done 'the order still closes'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move' $TICKET_LOG" 'the ticket stays'
+  has "$(k status 2>&1)" 'T was not moved for its merge' 'the catch-up says so'
 }
 
 # --- handoff ------------------------------------------------------------------------
@@ -1911,7 +1951,7 @@ a_merged_pr_on_a_catering_order_closes_it_like_any_other() {
   tick
   eq "$(ord C status)" done status
   eq "$(ord C question)" '' 'no planning question'
-  has "$(<$TICKET_LOG)" "move C merged" 'ticket moved'
+  has "$(<$TICKET_LOG)" "move C Done" 'ticket moved'
   isyes "[[ ! -d $(wt C) ]]" 'worktree removed'
 }
 
@@ -1924,7 +1964,7 @@ a_merged_design_pr_returns_a_catering_order_to_its_implementation_plan() {
   eq "$(ord C stage)" implementation-plan stage
   eq "$(ord C pr)" '' 'its merged PR is cleared'
   eq "$(jq -r 'has("review_why") or has("verdict")' $BOOKDIR/orders/C.json)" false 'no PR state left'
-  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C merged' $TICKET_LOG" 'the ticket stays open'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C' $TICKET_LOG" 'the ticket stays open'
   has "$(k status 2>&1)" 'write its implementation plan with /kitchen cook C' 'the catch-up says so'
 }
 
@@ -1940,7 +1980,7 @@ a_merged_pr_on_a_catering_order_that_is_its_own_deployment_returns_it_to_wrap_up
   eq "$(jq -r 'has("catering") or has("verdict")' $BOOKDIR/orders/C.json)" false 'no longer a deployment, and no PR state left'
   eq "$(ord C pr)" '' 'its merged PR is cleared for the docs PR'
   isyes "[[ -f $(wt C)/high-level-design.md ]]" 'the worktree and its documents stay'
-  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C merged' $TICKET_LOG" 'the ticket waits for the polish'
+  isyes "[[ ! -f $TICKET_LOG ]] || ! grep -q 'move C' $TICKET_LOG" 'the ticket waits for the polish'
   OUT=$(k status 2>&1)
   has "$OUT" 'polish it with /kitchen cook C' 'the catch-up says so'
   has "$OUT" 'READY     C  co-write  approved' 'listed for the user, as every catering order is'

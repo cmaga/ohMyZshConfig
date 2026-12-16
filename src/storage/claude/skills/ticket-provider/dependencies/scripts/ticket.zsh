@@ -16,8 +16,10 @@
 #   ticket holder KEY                   me, none, or the assignee's name
 #   ticket ready [N]                    keys of the ready queue in the tracker's order, one per line (default 20)
 #   ticket search TEXT [N]              open tickets matching TEXT: key<TAB>status<TAB>title (default 20)
-#   ticket claim KEY                    assign to the user and move with the start moment
-#   ticket move KEY MOMENT [BODY]       move with moments.<MOMENT> (start, review, merged); BODY, when given, is posted as a comment
+#   ticket claim KEY                    assign to the user
+#   ticket columns                      the board's columns (config `columns`), in board order, one per line
+#   ticket column KEY                   the column the ticket is in: a name `columns` prints, else the tracker's own value
+#   ticket move KEY COLUMN              move to that column and read the ticket back; exit 1 unless it landed there; posts nothing
 #   ticket comment KEY BODY             add a comment
 #   ticket create TITLE BODY [--parent KEY] [--type TYPE]   file a ticket; prints its key
 #   ticket template                     the project's ticket template, the shape every filed ticket's body takes; exit 1 when it has none
@@ -39,6 +41,7 @@ while [[ ! -f $root/$rel && $root != (/|$home) ]]; do root=${root:h}; done
 [[ -n $root ]] || die "not in a git repository"
 cfg=$root/$rel
 dir=${cfg:h}
+here=${0:A:h}
 [[ -f $cfg ]] || die "no $cfg; run the ticket-provider skill's setup for this project"
 conf() { jq -r "$1 // empty" $cfg; }
 provider=$(conf .provider)
@@ -54,9 +57,19 @@ body() { # BODY: REPLY is an absolute path to a file holding it
   fi
 }
 
-moment() { # NAME: REPLY is the provider's value for that moment
-  REPLY=$(conf ".moments.$1")
-  [[ -n $REPLY ]] || die "no moments.$1 in $cfg"
+columns() { # every column's name, in board order
+  jq -e '.columns | length > 0' $cfg >/dev/null 2>&1 || die "no columns in $cfg; run the Columns step of the ticket-provider setup"
+  jq -r '.columns[].name' $cfg
+}
+
+column_of() { # NAME: REPLY is that column's config entry, as JSON
+  columns >/dev/null
+  REPLY=$(jq -c --arg n "$1" 'first(.columns[] | select(.name == $n)) // empty' $cfg)
+  [[ -n $REPLY ]] || die "no column '$1' in $cfg; its columns: $(jq -r '[.columns[].name] | join(", ")' $cfg)"
+}
+
+landed() { # KEY COLUMN NOW: exit 1 unless the ticket read back in COLUMN
+  [[ $3 == $2 ]] || die "$1 reads back in '$3' after the move, not '$2'"
 }
 
 holder() { # ASSIGNEE: print none, me, or the assignee
@@ -81,8 +94,14 @@ jira_() {
       holder "$(jq -r '.fields.assignee.displayName // empty' <<< $a)" ;;
     ready) jira issue list -q "$(conf .ready)" --order-by rank --reverse --plain --no-headers --columns key --paginate ${2:-20} | tr -d '[:blank:]' ;;
     search) jira issue list -p $key -q "text ~ \"${2//\"/\\\"}\" AND statusCategory != Done" --plain --no-headers --columns key,status,summary --paginate ${3:-20} ;;
-    claim) moment start; jira issue assign $2 $(jira me) && jira issue move $2 "$REPLY" ;;
-    move) moment $3; jira issue move $2 "$REPLY" || exit 1; [[ -z ${4:-} ]] || { body $4; jira issue comment add $2 --no-input < $REPLY; } ;;
+    claim) jira issue assign $2 $(jira me) ;;
+    column)
+      a=$(jira issue view $2 --raw) || die "cannot read $2"
+      jq -r '.fields.status.name' <<< $a ;;
+    move)
+      column_of $3
+      jira issue move $2 "$(jq -r '.transition // .name' <<< $REPLY)" >/dev/null || exit 1
+      landed $2 $3 "$(jira_ column $2)" ;;
     comment) body $3; jira issue comment add $2 --no-input < $REPLY ;;
     create)
       local title=$2 type=Task; body $3; f=$REPLY; shift 3
@@ -123,6 +142,15 @@ board_ready() { # N: the board in ready.board, through SIM search, which filters
     "[.documents[] | select((\$un | not) or ((.assigneeIdentity // \"\") == \"\")) | ($sim_key)] | .[:\$n][]" <<< $out
 }
 
+mcp() { # TOOL JSON: REPLY is the builder-mcp tool's answer, for what bdei cannot reach
+  REPLY=$(python3 -I $here/builder_mcp.py $1 $2) || die "builder-mcp $1 failed; if the Midway session expired, run mwinit"
+}
+
+step_of() { # KEY: REPLY is the ticket's Taskei status and workflow step, tab-separated
+  mcp TaskeiGetTask "$(jq -nc --arg k $1 '{taskId: $k, commentLimit: 0, includeCustomAttributes: false, includeRelationships: false}')"
+  REPLY=$(jq -r '.task | [.status, .workflowAction // ""] | @tsv' <<< $REPLY)
+}
+
 related() { # KEY: what bdei show leaves out, as one JSON object: custom fields, attachments, parent tickets, subtasks
   local doc d id side p=$(conf .taskei.prefix)-
   local -a rows
@@ -157,13 +185,28 @@ taskei_() {
     search)
       # one status per call, so --limit counts only open work
       for st in open in_progress; do bdei search $2 --status $st --limit ${3:-20} --json | jq -r "${ROWS}[] | [.id, .status, .title] | @tsv"; done ;;
-    claim) moment start; bdei update $2 --claim && bdei update $2 --status $REPLY ;;
+    claim) bdei update $2 --claim ;;
+    column)
+      local now step
+      if jq -e 'any(.columns[]?; has("step"))' $cfg >/dev/null; then
+        # a closed ticket is in the column that closes, whatever step it was left at
+        step_of $2; IFS=$'\t' read -r now step <<< $REPLY
+        if [[ $now == Closed ]]; then jq -r 'first(.columns[] | select(.status == "closed") | .name) // "closed"' $cfg
+        else jq -r --arg s "$step" 'first(.columns[] | select(.step == $s) | .name) // $s' $cfg; fi
+      else
+        # a room without workflow steps has only bdei's statuses for columns
+        a=$(bdei show $2 --json) || die "cannot read $2"
+        jq -r --arg s "$(jq -r '.[0].status' <<< $a)" 'first(.columns[]? | select(.status == $s) | .name) // $s' $cfg
+      fi ;;
     move)
-      moment $3; local st=$REPLY
-      [[ -n ${4:-} ]] && body $4
-      if [[ $st == closed ]]; then
-        if [[ -n ${4:-} ]]; then bdei close $2 --reason "$(<$REPLY)"; else bdei close $2; fi
-      else bdei update $2 --status $st || exit 1; [[ -z ${4:-} ]] || bdei comment $2 --file $REPLY; fi ;;
+      column_of $3
+      local step=$(jq -r '.step // empty' <<< $REPLY) st=$(jq -r '.status // empty' <<< $REPLY)
+      [[ -n $step$st ]] || die "column '$3' in $cfg sets neither a step nor a status"
+      # the status first, so it reopens a closed ticket before the step moves; the step before a close, since a closed ticket ignores step moves
+      [[ -n $st && $st != closed ]] && { bdei update $2 --status $st >/dev/null || exit 1; }
+      [[ -n $step ]] && mcp TaskeiUpdateTask "$(jq -nc --arg k $2 --arg s $step '{id: $k, workflowAction: $s}')"
+      [[ $st == closed ]] && { bdei close $2 >/dev/null || exit 1; }
+      landed $2 $3 "$(taskei_ column $2)" ;;
     comment) body $3; bdei comment $2 --file $REPLY ;;
     create)
       local title=$2 type=task; body $3; f=$REPLY; shift 3
@@ -180,6 +223,7 @@ taskei_() {
 
 (( $# )) || die "usage: ticket <command> [args]; see the header of $0"
 [[ $1 == provider ]] && { print -- $provider; exit 0; }
+[[ $1 == columns ]] && { columns; exit 0; }
 [[ $1 == template ]] && { [[ -f $dir/ticket-template.md ]] && cat $dir/ticket-template.md && exit 0; print -u2 -- "ticket: no $dir/ticket-template.md"; exit 1; }
 # file arguments are resolved here, before a provider changes directory
 args=()

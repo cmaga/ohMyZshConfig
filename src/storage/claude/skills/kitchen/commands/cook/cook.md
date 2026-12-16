@@ -32,7 +32,7 @@ Only an `auto` order runs under a goal. When the user takes one in their own ses
    - **Open**: follow the [follow a PR](recipes/follow-a-pr.md) recipe.
    - **Merged**: `kitchen.zsh order close <KEY>`, and end.
    - **Closed without merging**: someone decided against it. With the user here, ask whether to work it again. Headless, closing it was the decision: `kitchen.zsh order set <KEY> status=86 "reason=PR closed without merging: <url>"` and end. To work it again, `kitchen.zsh order set <KEY> pr=` and carry on.
-7. **Claim the ticket** through the `ticket-provider` skill (`ticket.zsh claim <ticket>`, which assigns it to the user and moves it with the `start` moment), unless `ticket.zsh holder <ticket>` prints `me` and the ticket is already at or past that moment. `<ticket>` is what `kitchen.zsh order ticket <KEY>` prints.
+7. **Claim the ticket**: unless `ticket.zsh holder <ticket>` (from the `ticket-provider` skill) prints `me`, assign it to the user with `ticket.zsh claim <ticket>`. Then fire `kitchen.zsh ticket <ticket> started`, which leaves a ticket already past its rule's columns where it is. `<ticket>` is what `kitchen.zsh order ticket <KEY>` prints.
 8. **A `catering` order** follows [its recipe](recipes/catering/catering.md) from here, and an order with a `catering` field, one of its deployments, follows [implementation](recipes/catering/implementation.md). The rest of this file is for every other recipe.
 
 ## Working
