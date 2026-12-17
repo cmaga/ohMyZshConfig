@@ -17,13 +17,13 @@ Spawn all N agents in one message, each with the task, the path to the shared gr
 
 If a candidate produces no output, proceed with N-1 and note the dropout.
 
-## Phase C: Cross-judge
+## Phase C: Judge
 
-After all Phase B candidates complete, spawn one judge whose brief says "do not edit files". The judge is never from the session's own family, as Phase A step 3 defines families. A session on a Claude model gets the other family role. A session on any other model gets the judgment role. When that judge cannot start, skip it, pick the base alone in Phase D, and say so; the other family role's Claude fallback does not judge, because it shares the session's family. If you do not know the session's model, use the other family role and say that the family check did not run. The judge sees the rubric and the candidates by path label, scores each criterion, and recommends a base with rationale. It runs in parallel with your reading in Phase D. Don't spawn it while candidates are still writing.
+The judge runs on the most capable model available. When the session runs on it, the session judges in Phase D and spawns no judge: it holds the order's context and decisions. Otherwise, once every Phase B candidate is done, spawn one judge on that model whose brief says "do not edit files", with the rubric, the order's intent and decisions, and the candidates by path label. It scores each criterion and recommends a base with rationale, while you read in Phase D.
 
 ## Phase D: Pick a base
 
-Read every candidate end to end before picking. Score each against the rubric criterion by criterion, not on holistic feel, and compare with the cross-judge when Phase C ran one. Agreement on the base confirms the pick. Disagreement means one of you is biased or the rubric was ambiguous. Read both rationales before deciding.
+Read every candidate end to end before picking. Score each against the rubric criterion by criterion, not on holistic feel, and compare with the judge when Phase C spawned one. Agreement on the base confirms the pick. Disagreement means one of you is biased or the rubric was ambiguous. Read both rationales before deciding.
 
 Pick the base a future maintainer can extend most easily without breaking invariants. When two feel tied, prefer the cleaner boundary or smaller API, per the [laziness protocol](../../../dependencies/principles/laziness-protocol.md).
 
@@ -39,4 +39,4 @@ Verify the synthesized artifact like any other output, per the [prove it works](
 
 ## Outputs
 
-One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result.
+One synthesized artifact, with a short synthesis note alongside naming the base and why, the judge's verdict or that the session judged, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result.
