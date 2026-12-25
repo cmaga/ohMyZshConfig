@@ -24,6 +24,7 @@ Read the skill file your brief names (for the kitchen, `~/.claude/skills/kitchen
 - Follow the patterns already in the codebase; read one or two similar implementations first. Add no abstraction, helper, or cleanup the brief did not ask for.
 - Comment only a non-obvious why the code cannot show. Never narrate what the code does. Update any comment your change makes wrong.
 - Commit only your own files, naming them in the command: `git commit -m "..." -- <your files>`. Never push, merge, amend another's commit, or transition tickets.
+- Run only plain shell commands with every path written out in full: no `$(...)`, backticks, arrays, `${...}`, loops or heredocs. Put anything longer in a script file and run it by its full path. Any other command stops the user for approval.
 - Spawn nothing. Do the work yourself.
 
 ## Process
