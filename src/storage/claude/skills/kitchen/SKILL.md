@@ -145,7 +145,7 @@ Read the principle's file in full before you apply it. Each entry says when it a
 
 **The design route.** A review finding classed Design, or a product call a review turns up once the code exists, goes in `auto` to the escalation agent, which decides, and the PR waits for review; in `co-write` or `guided` it is asked of the user ([left for you](commands/cook/stations/left-for-you.md)). A better design than the decided one, or a change to what the ticket says to keep, is never made in `auto`: build the decided one, and write the alternative in the PR description under Approach as a follow-up for the user to file. In `co-write` or `guided`, ask the user. The follow-up reads cold: what the ticket is for, what was decided, the alternative and who found it, and your recommendation.
 
-Never deploy to production, except a mitigation the user said go to in [fire](commands/fire/fire.md). Merging is allowed; a merge that triggers the project's own auto-deploy is the project's choice.
+Never deploy to production, except on the user's go: a mitigation in [fire](commands/fire/fire.md), or a merged catering deployment in [polish](commands/cook/recipes/catering/polish.md) step 1. Merging is allowed; a merge that triggers the project's own auto-deploy is the project's choice.
 
 **Settle what you can look up.** A question that reading the code, running something, or reading the ticket answers is yours: answer it and carry on. A refused tool call blocks you only once every route to the same information is refused.
 

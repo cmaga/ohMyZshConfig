@@ -8,8 +8,9 @@ Once every deployment has merged, brings the committed high-level design in line
 
 The merge recipe sends each merged deployment to step 1. A session the user starts with `/kitchen cook <KEY>` on the catering order starts at step 2.
 
-1. **Pick up the catering order.**
-   - **Other deployments still wait**: say that the next one starts with `take <ITS KEY>`, and end.
+1. **Deploy what merged, then pick up the catering order.**
+   - **Deploy it first**, before the next deployment or the polish starts. In the message that reports the merge, say it is merged and not live, what stays undone until it is, and ask for the go. On their go, deploy it by the project's own way (the Deploys line of its rules, else its deploy docs or skill), and check on the running system that it works. Say so instead when the project deploys on merge, once you have checked it there, or when it deploys nowhere. With no user here, end with the deploy as what waits on them.
+   - **Other deployments still wait**: once this one is live, say that the next one starts with `take <ITS KEY>`, and end.
    - **The deployment was the catering order itself** (its `catering` is its own key): closing it returned it to polish and kept its worktree. Claim it again with `kitchen.zsh order claim <KEY>`, then `EnterWorktree` with path `.claude/worktrees/<KEY>`.
    - **It was the last**: `kitchen.zsh order get <its catering>` prints the catering order. Claim it with `kitchen.zsh order claim <its key>`, `ExitWorktree`, then `EnterWorktree` with path `.claude/worktrees/<its key>`.
 
