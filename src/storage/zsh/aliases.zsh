@@ -89,7 +89,9 @@ oc() {
   # ~/dev/ms/engine is the exception: it stays on the personal account in ~/.claude.
   local company=${${PWD#$HOME/dev/}%%/*}
   [[ $PWD == $HOME/dev/* && $PWD != $HOME/dev/ms/engine(|/*) && -d $HOME/.claude-$company ]] && account=(CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude-$company})
-  if curl -sf -o /dev/null --max-time 1 http://localhost:4000/health; then
+  if [[ -n $OC_DIRECT ]]; then
+    via_proxy=(-u ANTHROPIC_BASE_URL -u OC_DIRECT)
+  elif curl -sf -o /dev/null --max-time 1 http://localhost:4000/health; then
     via_proxy=(
       ANTHROPIC_BASE_URL=http://localhost:4000
       ENABLE_TOOL_SEARCH=${ENABLE_TOOL_SEARCH:-true}
@@ -98,8 +100,13 @@ oc() {
   else
     print -u2 "oc: claude-proxy is not up; starting without it (DeepSeek models will not resolve)"
   fi
-  env $account $via_proxy claude --dangerously-skip-permissions "$@"
+  env $via_proxy $account claude --dangerously-skip-permissions "$@"
 }
+
+# oc with Remote Control, which Claude Code allows only on a direct connection, so
+# it skips the proxy and DeepSeek models do not resolve. `ocr -c` picks up this
+# directory's last session. The flag goes last: it would take a prompt as its name.
+ocr() { OC_DIRECT=1 oc "$@" --remote-control; }
 
 # The kitchen's order book (kitchen skill): `kitchen` shows status and what waits on you.
 alias kitchen='zsh ~/.claude/skills/kitchen/dependencies/scripts/kitchen.zsh'
