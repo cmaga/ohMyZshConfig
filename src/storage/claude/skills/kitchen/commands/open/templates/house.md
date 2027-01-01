@@ -2,7 +2,7 @@
 
 ## Project conventions
 
-What every change in this project follows, including the industry practices that apply to it. Each convention ends with what enforces it: a script listed at the bottom of this section, `review: project` for the project reviewer, which reads every convention so tagged, `review: <check>` for one of kitchen's general checks, or `my review` when its PR waits for me. "as in" names a file to copy.
+What every change in this project follows, including the industry practices that apply to it. Each convention ends with what enforces it: a script listed at the bottom of this section, `review: project` for kitchen's quality reviewer, which reads every convention so tagged, `review: <check>` for one of kitchen's general checks, or `my review` when its PR waits for me. "as in" names a file to copy.
 
 ### <topic>
 

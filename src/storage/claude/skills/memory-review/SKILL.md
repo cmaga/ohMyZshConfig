@@ -1,6 +1,6 @@
 ---
 name: memory-review
-description: Review auto memory and cut it down. Turns recurring skill lessons into proposed skill edits, then proposes moving out, promoting, or deleting other entries that no longer belong. Slash-invoked only; pass a skill name to review just that skill's lessons.
+description: Review auto memory and cut it down. Turns recurring skill lessons into proposed skill edits, then proposes moving out, promoting, or deleting other entries that no longer belong, and proposes cleanups for the slips the project's reviewers keep catching. Slash-invoked only; pass a skill name to review just that skill's lessons.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ Memory grows one write at a time and shrinks only here. Sessions file skill less
 
 Keep is the default. A lesson that keeps working stays, and a review that changes nothing is a correct outcome.
 
-With a skill name as the argument, run Part 1 for that skill only, skip Part 2, and still run Part 3.
+With a skill name as the argument, run Part 1 for that skill only, skip Parts 2 and 3, and still run Part 4.
 
 ## Part 1: Skill lessons
 
@@ -24,7 +24,7 @@ Then run once per distinct `## Skill: <name>` found in any `~/.claude/projects/*
 4. **Group by cause, not by wording.** Two lessons naming different files are one group when the same missing sentence produced both, and the same cause filed in two projects is one group. For each group, count sightings — each lesson's `Date` is one, and every date on its `Recurrences:` line is another — and note their spread in time.
 5. **Rule each group.** A lesson marked `Declined:` stays out of the groups unless it has a recurrence dated after the decline.
    - **Defect** — the text is wrong, missing, or contradicts itself elsewhere, with three or more sightings.
-   - **Anecdote** — fewer than three sightings. Leave it exactly where it is, unmentioned, until the sweep expires it (Part 3 step 1). It resolves by never recurring, and deleting it sooner destroys the evidence its next sighting would need.
+   - **Anecdote** — fewer than three sightings. Leave it exactly where it is, unmentioned, until the sweep expires it (Part 4 step 1). It resolves by never recurring, and deleting it sooner destroys the evidence its next sighting would need.
    - **Not the skill** — the run misread text that was clear, or the friction was really the code. Propose deleting it, unless its **How to apply** still prevents something.
 6. **Present the groups before drafting anything**, defects first, then not-the-skill groups and shipped resolutions, one line each: what recurs, how many times, and the change you would make. The user picks.
 7. **Read the surrounding text before writing a word of the fix.** A rule that already exists is a fix that did not take — the most important thing a review can find. A second copy of it elsewhere makes the skill worse; the defect is where the rule sits. Verify the lesson's claim against the file as it stands now — lessons age, and the sentence may already have changed.
@@ -32,7 +32,7 @@ Then run once per distinct `## Skill: <name>` found in any `~/.claude/projects/*
 9. **Draft the agreed change** through the `claude-feature-authoring` skill, which owns the authoring rules. Edits land in the source from step 2.
 10. **Show the rendered instruction, not the diff** — the text a future run will read, before and after.
 11. **Trial it blind.** Give a fresh `general-purpose` agent on `sonnet` the edited text and the situation one of the group's lessons describes, without the lesson, and ask what it would do. When it still goes wrong, the edit did not take: revise it before going on.
-12. **Resolve on approval.** Mark each acted-on lesson `Resolved: <commit subject or worktree path>` instead of deleting it, so it keeps working until the change ships; the sweep deletes it once deployed (Part 3 step 1). Delete the picked not-the-skill lessons and shipped resolutions: the topic file, its `MEMORY.md` line, and the section heading once the section is empty. A group the user declined stays where it is, with `Declined: <date>` and one line of why appended to each lesson, so the next review does not re-litigate it.
+12. **Resolve on approval.** Mark each acted-on lesson `Resolved: <commit subject or worktree path>` instead of deleting it, so it keeps working until the change ships; the sweep deletes it once deployed (Part 4 step 1). Delete the picked not-the-skill lessons and shipped resolutions: the topic file, its `MEMORY.md` line, and the section heading once the section is empty. A group the user declined stays where it is, with `Declined: <date>` and one line of why appended to each lesson, so the next review does not re-litigate it.
 
 ## Part 2: Everything else
 
@@ -53,7 +53,15 @@ Then run once per distinct `## Skill: <name>` found in any `~/.claude/projects/*
    - **Stale:** name what contradicts it, then correct or delete it.
    - **Duplicate:** fold it into the entry that stays.
 
-## Part 3: Sweep
+## Part 3: Repeat slips
+
+`/kitchen`'s reviewers count the slips they keep catching and raise none of them. In a kitchen project, run `~/.claude/skills/kitchen/dependencies/scripts/kitchen.zsh due` from its main checkout; no output means nothing to do here.
+
+1. **Measure each class it lists.** Search the base branch for the pattern its catches describe, and count the places it still stands. Search the tracker through the `ticket-provider` skill for a ticket that already covers it.
+2. **Settle what needs no one.** A class with an open ticket: `kitchen.zsh promoted <class> <KEY>`. One whose pattern no longer stands anywhere: `kitchen.zsh promoted <class> -`, which leaves it until its next catch. Tell the user in one line.
+3. **Propose one cleanup ticket for the rest together**, never a new check: each slip, how many places it stands, the command that finds them, and the fix. Show its exact text. Once the user approves, file it with `ticket.zsh create` and run `kitchen.zsh promoted <class> <KEY>` for each class. When they decline, run `kitchen.zsh promoted <class> -` for each.
+
+## Part 4: Sweep
 
 Every review ends here. Say what the sweep will delete and merge, one line each, and apply it on the user's word.
 

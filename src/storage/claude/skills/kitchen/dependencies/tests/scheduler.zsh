@@ -342,11 +342,12 @@ claiming_an_auto_order_from_a_user_session_keeps_it_auto_and_the_users() {
   eq "$(ord W mode)" co-write 'a co-write order stays co-write'
 }
 
-taking_back_an_auto_orders_pr_makes_it_guided() {
+taking_back_an_auto_orders_pr_keeps_it_auto() {
   mkline; mkorder A status=pr-open phase=follow > /dev/null
   spawn_claimer A $CASE/h1
   eq "$(<$CASE/h1)" $'ok\n0' 'claim output'
-  eq "$(ord A mode)" guided 'auto order taken back from its PR'
+  eq "$(ord A mode)" auto 'only the user changes a mode'
+  eq "$(ord A held_by)" user 'held by the user'
   stop_claimer
 }
 
@@ -1391,6 +1392,52 @@ order_next_with_no_mode_takes_the_oldest_co_write_or_guided_order() {
   has "$OUT" 'no ready order in proj' 'message'
 }
 
+a_ticket_draft_comes_up_before_every_other_order_and_the_scheduler_never_starts_it() {
+  mkline; mode hang
+  mkorder C mode=co-write status=cooking > /dev/null
+  mkorder OLD mode=co-write ready_at=2020-01-01T00:00:00Z > /dev/null
+  k line set proj guided_after=3 auto_after=5 > /dev/null
+  print -r -- 'evidence: src/a.txt:1 "quoted" $HOME' > $CASE/why
+  eq "$(k draft C 'The export drops a row' @$CASE/why)" C-draft1 'prints its key'
+  eq "$(k draft C 'Another' @$CASE/why)" C-draft2 'the next number'
+  eq "$(ord C-draft1 status) $(ord C-draft1 recipe) $(ord C-draft1 mode) $(ord C-draft1 found_in)" 'ready ticket-draft guided C' 'its fields, in a project with only co-write unlocked'
+  eq "$(ord C-draft1 intent)" 'evidence: src/a.txt:1 "quoted" $HOME' 'the evidence as written'
+  eq "$(k order next)" C-draft1 'before an older order, and while the order that found it is worked'
+  eq "$(k order next co-write)" OLD 'a mode asks for real work'
+  tick; nap 20
+  eq $(ncalls) 0 'no session started'
+  OUT=$(k status 2>&1)
+  local -a rows=( ${(M)${(f)OUT}:#  READY *} )
+  has $rows[1] 'READY     C-draft1  ticket-draft' 'listed first'
+}
+
+a_ticket_draft_closes_without_moving_a_ticket_or_counting_toward_a_mode() {
+  mkline
+  mkorder C mode=co-write status=cooking > /dev/null
+  k draft C 'One' 'why' > /dev/null
+  k filed C T-9 'why' > /dev/null
+  k order close C-draft1 > /dev/null
+  eq "$(ord C-draft1 status)" 'done' status
+  eq "$(ord C-draft1 earned)" false 'counts toward no mode'
+  lacks "$(cat $TICKET_LOG 2>/dev/null)" 'move' 'no ticket moved'
+  OUT=$(k order next 2>&1); RC=$?
+  eq $RC 1 'nothing left'
+}
+
+due_lists_each_class_waiting_with_its_catches() {
+  mkline; mkorder A > /dev/null
+  eq "$(k due)" '' 'nothing due'
+  k catch A general cls1 'first note' > /dev/null; k catch A general cls2 'alone' > /dev/null
+  k catch A general cls1 'second note' > /dev/null
+  OUT=$(k due)
+  has "$OUT" 'cls1  promote  2' 'the class and its count'
+  has "$OUT" '  A  first note' 'its first catch'
+  has "$OUT" '  A  second note' 'its second'
+  lacks "$OUT" 'cls2' 'a class caught once is not due'
+  k promoted cls1 T-1 > /dev/null
+  eq "$(k due)" '' 'answered'
+}
+
 order_next_skips_an_order_whose_ticket_has_another_order_in_progress() {
   mkline
   mkorder T-1 mode=co-write ticket=T status=cooking > /dev/null
@@ -2084,6 +2131,10 @@ stage_refuses_an_order_that_is_not_a_catering_deployment() {
   OUT=$(k stage D 2>&1); RC=$?
   eq $RC 1 'no PR exit code'
   has "$OUT" 'D has no PR' 'no PR message'
+  mkorder E catering=E1 status=pr-open pr=$(prurl 3) > /dev/null
+  OUT=$(k stage E 2>&1); RC=$?
+  eq $RC 1 'auto exit code'
+  has "$OUT" "E is auto, so the user reviews it on its PR: $(prurl 3)" 'auto message'
   isyes "[[ ! -f $CODE_LOG && ! -d $(wt review-A) && ! -d $(wt review-D) ]]" 'nothing opened'
 }
 

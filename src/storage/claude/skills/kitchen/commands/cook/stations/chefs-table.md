@@ -16,13 +16,13 @@ Classify each call first, per Non-negotiables in SKILL.md: one that a run, a rea
 - **What a person sees or must do**: a page, an alert, wording, a default, a runbook step.
 - **A piece with no precedent**: a module, layout, or pattern the repo lacks, which later code will copy.
 
-Every other call is yours. Decide it and log it before you send the list: `kitchen.zsh decide <KEY> "<decision>: <why>" "<the file:line, run, or source behind it>"`. A design with no call of the user's proceeds without a word to them. A call already recorded in the order's `decisions` is settled: never ask it twice.
+Every other call is yours, and so is one the order's intent or a decision the user already made answers. Decide it and log it before you send the first: `kitchen.zsh decide <KEY> "<decision>: <why>" "<the file:line, run, or source behind it>"`. A design with no call of the user's proceeds without a word to them. A call already recorded in the order's `decisions` is settled: never ask it twice.
 
 ## Put them to the user
 
-Send one message, then stop. Open it with the design in a few plain sentences: what gets built, where it lives, and how it works end to end. The user has not seen the design, and a call read without it has no context.
+One call per message, riskiest first, then stop. Open the first with the design in a few plain sentences: what gets built, where it lives, and how it works end to end. The user has not seen the design, and a call read without it has no context.
 
-Then list every call that is theirs. Give each call two or three plain lines:
+Give each call two or three plain lines:
 
 - the call as a question, and what depends on the answer;
 - the options you weighed;
@@ -30,27 +30,25 @@ Then list every call that is theirs. Give each call two or three plain lines:
 
 > **1. Should a failed export keep its partial file?** Keeping it lets a large export resume; deleting it means no reader ever opens half a file. I recommend deleting it: nothing reads a partial file today, and resuming would need a design of its own.
 
-A piece with no precedent is one call on the list: what the piece is, and that the repo has no pattern for it. Its parts follow once the list is settled.
+A piece with no precedent is a call only when whether to build it is open. Its layout and parts are yours, per the section below.
 
-End the message with one line naming any calls you settled yourself, so the user can take one back.
+End the last call's message with one line naming any calls you settled yourself, so the user can take one back. What they decide binds every later session on the order.
 
-The user approves the list, or names the calls to change or discuss. Take those one at a time. What they decide binds every later session on the order.
-
-When the user has said they will not answer ("go with your recommendation", "I can't answer today"), do not stop: send the list with what you chose, log each call with plain `kitchen.zsh decide`, flag the PR as for any call made alone (Autonomy), and carry on.
+When the user has said they will not answer ("go with your recommendation", "I can't answer today"), do not stop: send each call with what you chose, log each call with plain `kitchen.zsh decide`, flag the PR as for any call made alone (Autonomy), and carry on.
 
 ## A piece with no precedent
 
-The user reads it as it is written, never as a finished draft:
+The user reads it whole, once:
 
-1. Show the layout: each new file and directory, and what it holds.
-2. Show the types and signatures, one module per message, bodies not implemented.
-3. After each part, wait for the user's word and apply their changes before the next.
+1. Choose the layout yourself: each new file and directory, and what it holds.
+2. Write every module's types and signatures, bodies not implemented, and leave it all uncommitted in the order's worktree. Stop midway only for a call that is the user's.
+3. Open the few files worth reading first in their current window (`code -r -g <file>:<line> < /dev/null` for each), name them, and wait. Apply their changes together, then show it again.
 
-The contract author commits the scaffold as agreed ([contract](contract.md)).
+The contract author commits the scaffold as agreed ([contract](contract.md)). On an `auto` order, nobody reads it before the PR: write it, have it committed, and go on.
 
 ## Record each call the user made
 
-Once a call is answered, or a piece's last part is agreed:
+Once a call is answered, or a piece is agreed:
 
 `kitchen.zsh decide <KEY> "<the call>: <what the user chose, and their reason when they gave one>" "<what you recommended>" --chef <kept|changed>`
 
@@ -61,12 +59,12 @@ Once a call is answered, or a piece's last part is agreed:
 A headless session never decides a call of the user's and never builds past one:
 
 1. Stop any worker whose code depends on the call, and commit anything uncommitted on the branch: `wip: design sketch`, or `wip: <step>` when code is already written.
-2. Write the message from Put them to the user to a file.
+2. Write every call, each as Put them to the user says, to one file, the design summary first.
 3. Run `kitchen.zsh order set <KEY> status=ready pid=0 stage=calls calls=@<file> "question=waiting on your calls: <n>"`, and end the session.
 
 The order then waits in `/kitchen status` until the user takes it, and it keeps its mode. The session they take it in:
 
-1. Sends the order's `calls`, and shows any piece with no precedent part by part.
+1. Sends the order's `calls` one per message.
 2. Records each answer.
 3. Runs `kitchen.zsh order set <KEY> status=ready pid=0 stage= question=`, tells the user the scheduler builds the rest, and ends.
 

@@ -6,10 +6,12 @@ A PR is finished code: no question rides on it. The design calls that are the us
 
 A problem found mid-order is routed when found, never parked as prose.
 
-- **Fix it.** The one question is whether the fix can ride this branch, not whether it is in scope. This is the cheapest moment the fix will ever have.
-- Leave it only when it genuinely cannot ride: a different subsystem, a design decision the user owns, a scope that would double the diff. If your own answer is that it rides, that answer is final: fold it. Otherwise it is a triage candidate, with your recommendation and why it could not ride. A third candidate means re-asking whether any could have been fixed.
-- **Search before proposing.** `ticket.zsh search "<terms>"` through the `ticket-provider` skill, once per distinctive term, then read every close candidate with `ticket.zsh get`; search component and file names too. An existing ticket ends the matter: cite its key.
-- **A fix that cannot ride becomes a follow-up.** In `auto`, write it in the PR description under Approach for the user to file. In `co-write` or `guided`, ask the user whether to file it, as With the user here says.
+- **Fix it, in the current work.** That holds for a problem that was there before, one that blocks a check, and a quick fix the user asks for, none of which needs a ticket. This is the cheapest moment the fix will ever have.
+- **Two cases cannot ride the branch**: a fix that would about double the diff, or one in an unrelated part of the system. Search first: `ticket.zsh search "<terms>"` through the `ticket-provider` skill, once per distinctive term, then read every close candidate with `ticket.zsh get`; search component and file names too. An existing ticket ends the matter: cite its key. Otherwise, by mode:
+  - **`co-write`**: raise it when you find it, and work out the problem and the shape of the fix with the user: fold it in, queue it, or leave it.
+  - **`guided`**: queue it and keep going. The user sees it once the PR merges ([merge](../recipes/merge.md) step 4).
+  - **`auto`**: queue it and keep going. `next` hands it to the user first.
+- **Queue a fix** with `kitchen.zsh draft <KEY> "<the problem in one line>" @<file>`, the file holding the problem, the evidence that shows it (`file:line`, a command and its output), who it hurts, and why it could not ride. It becomes an order of its own on the [ticket draft](../recipes/ticket-draft.md) recipe. File no ticket yourself, and never offer one.
 - **Before adding a validator that refuses a configuration, grep the tests for the field it would refuse.** A defect-guard test is the record of *we tried that*.
 
 ## What qualifies
@@ -29,12 +31,13 @@ Decide what you can first. A candidate your own recommendation would fold is fol
 - **`fold`**: the fix rides this branch. It needs no decision only the user can make and does not double the diff. Never judge it on the ticket's scope or the defect's age. It names the fix.
 - **`escalate`**: it cannot ride the branch, or only the user can answer it; it needs knowledge or authority only they hold. It names that, and gives its recommendation.
 
-Apply every `fold` yourself, one commit per fold (a fixup when it corrects a branch commit), run [taste](../../taste/taste.md) step 4 on them, send the final reviewer the re-review brief as taste step 5 does, and re-run the tests the folds affect. Record each verdict with `kitchen.zsh decide`, the `file:line` or command behind it as the evidence. A candidate that turns up later goes through this same triage.
+Apply every `fold` yourself, all in one go, one commit per fold (a fixup when it corrects a branch commit), then recheck them per [Rechecking a fix](../../taste/taste.md#rechecking-a-fix). Record each verdict with `kitchen.zsh decide`, the `file:line` or command behind it as the evidence. A candidate that turns up later goes through this same triage.
 
 Each `escalate` then goes by the order's mode:
 
-- **`auto`**: a fix that cannot ride is written in the PR description as a follow-up, as above. A Design finding or a product call is decided by the escalation agent's own recommendation, recorded with `kitchen.zsh decide`, listed in the PR description under Approach, and sets `review=true "review_why=decided alone: <the call>"`. A better design than the decided one, or a change to what the ticket says to keep, is never made: build the decided one, and write the alternative in the PR description as a follow-up.
-- **`co-write` and `guided`**: asked of the user, as below, a better design or a change to what the ticket keeps included.
+- **A fix that cannot ride** goes by mode, as Discovered issues says.
+- **`auto`**: A Design finding or a product call is decided by the escalation agent's own recommendation, recorded with `kitchen.zsh decide`, listed in the PR description under Approach, and sets `review=true "review_why=decided alone: <the call>"`. A better design than the decided one, or a change to what the ticket says to keep, is never made: build the decided one, and queue the alternative with `kitchen.zsh draft`.
+- **`co-write` and `guided`**: anything else is asked of the user, as below, a better design or a change to what the ticket keeps included.
 
 ## The cap
 
@@ -42,10 +45,8 @@ Each `escalate` then goes by the order's mode:
 
 ## With the user here
 
-In a `co-write` or `guided` session, present the `escalate` items one at a time: what it is, why it could not ride the branch, the escalation agent's recommendation and yours where they differ. Then stop. The user decides; dispatch a subagent to carry out the decision, and for a ticket they say to file, record it with `kitchen.zsh filed`. **The user saying `next` advances.** Never present two at once. Nothing is held for them afterward: the PR does not wait on an answer.
+In a `co-write` or `guided` session, present the `escalate` items one at a time: what it is, why it could not ride the branch, the escalation agent's recommendation and yours where they differ. Then stop. The user decides; dispatch a subagent to carry out the decision. **The user saying `next` advances.** Never present two at once. Nothing is held for them afterward: the PR does not wait on an answer.
 
-> **Concurrent venue probes on the trader's start floor: file it, or leave it?**
+> **Should a failed export keep its partial file?**
 >
-> This branch took the pre-READY floor past the 90s missed-heartbeat clock: three of the four bounded startup steps are venue probes, so one silent venue spends 3x30s. The fix is to run them under a single bound, a different subsystem's concurrency change, which is why it could not ride this diff.
->
-> It costs nothing while the desk is dark and costs stopped quoting the moment anything is armed. No open ticket covers it; I searched. **I'd file it and link it to the arming ticket.**
+> The review found it deletes the file, which the design never ruled on. Keeping it lets a large export resume; deleting it means nobody opens half a file. **I'd delete it: nothing reads a partial file today.**

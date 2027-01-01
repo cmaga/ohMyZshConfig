@@ -29,6 +29,7 @@
 #   kitchen handoff KEY                      open a co-write order's worktree in a new VS Code window, a multi-repo project's as one window of a folder per repo; once its PR is open, first undo the order's commits in each repo, so the user reviews the whole change unstaged
 #   kitchen stage KEY                        open a catering deployment's PR as staged changes in a review worktree in VS Code
 #   kitchen baseline KEY|- [--done]          hold the project's base worktree for KEY's verify, checked out at the tip of KEY's base, and print its path; waits while another order holds it; --done frees it
+#   kitchen draft KEY TITLE TEXT             queue a fix KEY's branch could not take as a ticket draft, an order next hands the user first, and print its key; TEXT holds the problem, its evidence, and why it could not ride
 #   kitchen filed KEY TICKET WHY             record a follow-up ticket filed for the order
 #   kitchen files KEY                        create and print the folder that keeps the files of KEY's ticket; a catering deployment shares the folder of the order that planned it
 #   kitchen ticket TICKET EVENT              move the ticket by this line's rule for EVENT: started (cook claims it), in_review (a PR opens),
@@ -39,8 +40,8 @@
 #   kitchen order new KEY [field=value...]   create an order in the current project
 #   kitchen order ticket KEY                 the tracker ticket the order works under: its ticket field, else its epic, else its key
 #   kitchen order set KEY field=value...     update fields
-#   kitchen order claim KEY                  mark the order as worked by this session; refused while another session's process holds it, and taken over when this session, resumed in a new process, claims it again; a session the user started holds it as theirs, and an auto order it takes back from pr-open becomes guided, except at the skeleton or calls stage
-#   kitchen order next [MODE]                key of the project's oldest ready co-write or guided order, or of MODE; skips an order whose ticket has another order cooking or with its PR open
+#   kitchen order claim KEY                  mark the order as worked by this session; refused while another session's process holds it, and taken over when this session, resumed in a new process, claims it again; a session the user started holds it as theirs, and the order keeps its mode
+#   kitchen order next [MODE]                key of the project's oldest ticket draft, else its oldest ready co-write or guided order, or of MODE; skips an order whose ticket has another order cooking or with its PR open
 #   kitchen order base KEY|-                 the branch the order's work starts from and merges into; - for this repo's
 #   kitchen order pr KEY URL                 record the PR and hand it to the scheduler
 #   kitchen order merged KEY                 record that a phased order's next phase merged, once its PR reads merged; its last phase's merge closes the order instead
@@ -54,6 +55,7 @@
 #   kitchen decide KEY "decision: why" EVIDENCE [--chef kept|changed]  log a call made without the user, with what backs it; --chef logs one the user made, and whether they kept the recommendation
 #   kitchen catch KEY|- TASTER CLASS NOTE [--chef]   log a review finding; prints promote, or climb TICKET, when due
 #   kitchen classes [TASTER]                 catch classes this project has seen
+#   kitchen due                              the catch classes due an answer, each with its catches; the memory review reads it
 #   kitchen promoted CLASS TICKET|-          record what answers a due promotion; - leaves it until its next catch
 #   kitchen sample KEY                       what the PR needs before it merges: rebase, regate, fix, verify, review, merge-check, wait (a phased order's next check fails), or no
 #   kitchen merge-check KEY -- CMD...        run CMD in a scratch merge of each repo's base into its head, $PR_HEAD and $BASE_TIP set; once every repo passes, sample stops asking until the base or the head moves
@@ -284,7 +286,7 @@ check_mode() { # DIR MODE [RECIPE]: die unless MODE is one the project has unloc
 share() { # this project's practice share, for intake's practice pick: co-write orders among those made ready in the last 14 days
   local slug; slug=$(slug_here) || exit 1
   local since=$(strftime '%Y-%m-%dT%H:%M:%S' $(( EPOCHSECONDS - 14 * 86400 )))
-  orders_json $slug | jq -r --arg s "$since" 'map(select((.ready_at // "") > $s)) | "co-write \(map(select(.mode == "co-write")) | length) of \(length) orders made ready since \($s[0:10])"'
+  orders_json $slug | jq -r --arg s "$since" 'map(select((.ready_at // "") > $s and .recipe != "ticket-draft")) | "co-write \(map(select(.mode == "co-write")) | length) of \(length) orders made ready since \($s[0:10])"'
 }
 
 modes() { # the modes the current project has unlocked
@@ -461,10 +463,8 @@ claim() { # KEY: mark the order as worked by the Claude session this runs in
   # the first session to work an order is the one kitchen review opens later
   local -a mine=()
   [[ -z $(jq -r '.builder // ""' $f) && -n ${CLAUDE_CODE_SESSION_ID:-} ]] && mine=(builder=$CLAUDE_CODE_SESSION_ID)
-  # only a session the scheduler did not fire gets here, so the user holds the order and the scheduler never stops it; an auto order keeps its mode and runs under the goal line the user pastes
+  # only a session the scheduler did not fire gets here, so the user holds the order and the scheduler never stops it; an auto order keeps its mode, since only the user changes one
   mine+=(held_by=user)
-  # the user taking back an auto order's PR to change it makes it guided; a skeleton, or an order held for the user's calls, keeps its mode for the build
-  [[ $st == pr-open && $(jq -r '.mode // ""' $f) == auto && $(jq -r '.stage // ""' $f) != (skeleton|calls) ]] && mine+=(mode=guided)
   MODE_FORCE=1 order_set $1 status=cooking phase=cook pid=$own started=$EPOCHSECONDS "claimed_from=$st" $mine
   print -- ok
 }
@@ -496,6 +496,8 @@ ticket_cmd() { # TICKET EVENT
 
 close_order() { # KEY: mark the order done, and fire its ticket's (catering's epic's) merged event once no other order on the ticket is open
   local f; f=$(need_order $1) || exit 1
+  # a ticket draft has no ticket of its own to move, and unlocks nothing
+  if [[ $(jq -r .recipe $f) == ticket-draft ]]; then order_set $1 status=done earned=false; return 0; fi
   # a catering design goes out alone for approval, and its plan is written only once it merged
   if [[ $(jq -r .recipe $f) == catering && $(jq -r '.stage // ""' $f) == design ]]; then
     order_set $1 stage=implementation-plan status=ready pid=0
@@ -596,11 +598,12 @@ status() { # this project: what waits on the user, what is ready to start, what 
       | ((.after // []) - ((.after // []) - $gone)) as $by | select($by | length > 0)
       | "  BLOCKED   \(.key)  waits on dropped \($by | join(", "))" ),
     ( map(select(.status == "pr-open" and .review)) | sort_by(.updated)[]
-      | "  REVIEW    \(.key)\(if .recipe == "catering" then "  [catering]" else "" end)  \(.pr)\(if .review_why then "  (\(.review_why))" else "" end)\(if .builder then "  kitchen review \(.key)" else "" end)\(if .catering and $ws == "" then "  kitchen stage \(.key)" else "" end)" ),
+      | "  REVIEW    \(.key)\(if .recipe == "catering" then "  [catering]" else "" end)  \(.pr)\(if .review_why then "  (\(.review_why))" else "" end)\(if .builder then "  kitchen review \(.key)" else "" end)\(if .catering and $ws == "" and .mode != "auto" then "  kitchen stage \(.key)" else "" end)" ),
     ( (map(select(.status == "done")) | map(.key)) as $done
       | map(select(.status == "ready" and (((.after // []) - $done) | length) == 0)) as $ready
-      | ("calls", "skeleton", "co-write", "guided") as $m
-      | $ready | map(select(if $m == "calls" or $m == "skeleton" then .stage == $m else .stage != "skeleton" and .stage != "calls" and (.mode // "co-write") == $m end)) | sort_by(.ready_at // .created)[]
+      | ("ticket-draft", "calls", "skeleton", "co-write", "guided") as $m
+      | $ready | map(select(if $m == "ticket-draft" then .recipe == $m elif .recipe == "ticket-draft" then false
+          elif $m == "calls" or $m == "skeleton" then .stage == $m else .stage != "skeleton" and .stage != "calls" and (.mode // "co-write") == $m end)) | sort_by(.ready_at // .created)[]
       | "  READY     \(.key)  \($m)\(if .catering then "  [\(.catering)]" else "" end)  approved \((.ready_at // .created)[0:16])\(if .recipe == "catering" then "  [catering]" else "" end)  \(.question // .summary // "")" ),
     ( map(select(.updated > $s)) as $new
       | ( $new | map(select(.status == "done" and .pr))[]
@@ -790,6 +793,15 @@ catch_cmd() { # KEY|- TASTER CLASS NOTE [--chef]
     undue $dir $cls
     print -r -- "$cls	$due	$n" >> $dir/due.tsv
   fi
+}
+
+due() { # the current project's classes due an answer: class, promote or climb TICKET, how many catches, then each catch indented
+  local slug; slug=$(slug_here) || exit 1
+  [[ -s $BOOK/$slug/due.tsv ]] || return 0
+  awk -F'\t' -v D=$BOOK/$slug/due.tsv '
+    FILENAME == D { at[++n] = $1; row[$1] = $1 "  " $2 "  " $3; next }
+    ($4 in row) { seen[$4] = seen[$4] "\n    " $1 "  " $2 "  " $5 }
+    END { for (i = 1; i <= n; i++) print row[at[i]] seen[at[i]] }' $BOOK/$slug/due.tsv $BOOK/$slug/catches.tsv
 }
 
 undue() { # DIR CLASS: the catch-up stops listing the class as due
@@ -996,7 +1008,7 @@ sample() { # KEY: what this PR needs before it merges, run from its worktree: re
   print -- no
 }
 
-order_next() { # [MODE]: key of the current project's oldest ready co-write or guided order, or of MODE, by when it became ready
+order_next() { # [MODE]: key of the current project's oldest ticket draft, else its oldest ready co-write or guided order, or of MODE, by when it became ready
   [[ -z ${1:-} || $1 == (co-write|guided) ]] || die "next takes co-write, guided, or no mode, not $1"
   local slug; slug=$(slug_here) || exit 1
   # the user starts a catering order with take, an order waits until every order in its after list is done,
@@ -1005,12 +1017,24 @@ order_next() { # [MODE]: key of the current project's oldest ready co-write or g
     (map(select(.status == "done")) | map(.key)) as $done
     | (map(select(.status == "cooking" or .status == "pr-open") | ticket_of)) as $busy
     | map(select(.status == "ready" and .pid == 0 and .recipe != "catering"
-        and ((.mode // "co-write") as $o | if $m == "" then $o == "co-write" or $o == "guided" else $o == $m end)
+        and ((.mode // "co-write") as $o | if $m == "" then $o == "co-write" or $o == "guided" else $o == $m and .recipe != "ticket-draft" end)
         and (((.after // []) - $done) | length) == 0
         and (ticket_of as $t | $busy | any(. == $t) | not)))
-    | sort_by(.ready_at // .created) | .[0].key // empty')
+    | sort_by(.recipe != "ticket-draft", .ready_at // .created) | .[0].key // empty')
   [[ -n $key ]] || die "no ready ${1:+$1 }order in $slug"
   print -- $key
+}
+
+draft() { # KEY TITLE TEXT: queue a fix KEY's branch could not take as a ticket draft; the user settles it with next, and the scheduler never starts one
+  local f; f=$(need_order $1) || exit 1
+  local key=$(jq -r .key $f) title text n=1
+  text_of "${2:?TITLE}"; title=$REPLY
+  text_of "${3:?TEXT}"; text=$REPLY
+  refuse_dying ${f:h:h} $key "title=$title" "text=$text"
+  while [[ -n $(order_file $key-draft$n) ]]; do n=$(( n + 1 )); done
+  # the user settles a draft in their session, so it is guided whatever the project has unlocked
+  MODE_FORCE=1 order_new ${f:h:h:t} $key-draft$n status=ready recipe=ticket-draft mode=guided "found_in=$key" "summary=$title" "intent=$text" || exit 1
+  print -- $key-draft$n
 }
 
 filed() { # KEY TICKET WHY: a follow-up ticket filed for the order
@@ -1091,6 +1115,7 @@ handoff() { # KEY: open the co-write order's worktree in a new VS Code window; i
 stage() { # KEY: the catering deployment's PR as staged changes in its own review worktree, opened in VS Code
   local f; f=$(need_order ${1:?KEY}) || exit 1
   [[ -n $(jq -r '.catering // ""' $f) ]] || die "$1 is not a catering deployment"
+  [[ $(jq -r '.mode // ""' $f) != auto ]] || die "$1 is auto, so the user reviews it on its PR: $(jq -r '.pr // "none yet"' $f)"
   [[ -z $(ws_type ${f:h:h}) ]] || die "stage does not support a multi-repo project"
   # the session reviewing it holds the order as cooking, so the recorded PR is the test
   [[ -n $(jq -r '.pr // ""' $f) ]] || die "$1 has no PR to stage"
@@ -1654,6 +1679,7 @@ case ${1:-status} in
   handoff) shift; handoff "$@" ;;
   stage) shift; stage "$@" ;;
   baseline) shift; baseline "$@" ;;
+  draft) shift; draft "$@" ;;
   filed) shift; filed "$@" ;;
   files) shift; files_cmd "$@" ;;
   ticket) shift; ticket_cmd "$@" ;;
@@ -1664,6 +1690,7 @@ case ${1:-status} in
   decide) shift; decide "$@" ;;
   catch) shift; catch_cmd "$@" ;;
   classes) shift; classes "$@" ;;
+  due) due ;;
   promoted) shift; promoted "$@" ;;
   sample) shift; sample "$@" ;;
   merge-check) shift; merge_check "$@" ;;

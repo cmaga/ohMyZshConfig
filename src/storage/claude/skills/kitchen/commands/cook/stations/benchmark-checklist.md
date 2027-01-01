@@ -4,10 +4,13 @@ Vet a perf measurement (limiter, tuning, limits, errors, repeatability, relevanc
 
 Use this when you produce a performance number: a PR's before and after, a regression claim, a hillclimb harness, or a library or config choice. Answer each question with evidence from a run, not a guess about the code.
 
+Use question 8 for any other figure a decision rests on, such as a count, a rate, or a forecast from recorded data, before you advise from it.
+
 For a quick ballpark the user asked for, one run is enough. Still check questions 4 and 7, and say that it is one run. Skip the rest unless that run looks wrong. A choice between options is never a ballpark.
 
 ## Before you run anything
 
+- Name the decision the number feeds, and what each result would change. When no result changes it, do not measure, and do not offer to.
 - Write down the claim you expect to make, in the words you would ship ("export is 30% faster at p50 on the 60k-row dataset"). The questions test that sentence.
 - Read the measurement script. Note what it times, counts, and ignores.
 - Check the load average with `uptime` and the core count with `nproc` (`sysctl -n hw.ncpu` on macOS). If the machine is busy, find out what is running. If you cannot stop it, interleave the sides so both see the same noise, and say so in the report.
@@ -21,6 +24,7 @@ For a quick ballpark the user asked for, one run is enough. Still check question
 5. **Does it reproduce?** Run each side at least 5 times, alternating (A, B, A, B, and so on) so warmup, lazy initialization, caches, and drift favor neither. Report the median and range. A large gap is no exception: the range is the evidence that it is not noise. A choice between options never takes the ballpark shortcut, so it always gets all five runs and its spread. A gap smaller than the run-to-run variation is no measurable difference. When the call is close, use a rank-sum test or the harness's own statistics.
 6. **Does it matter?** Next to any micro result, measure the end-to-end path a user waits on, with realistic data sizes and concurrency, and report the micro result as a share of the whole. A helper that takes 1% of a request can make the request at most 1% faster, however fast the helper gets.
 7. **Did it even happen?** Confirm the work ran inside the timed region: the request reached the server, the rows were written, the bytes were read, and the code used the result. Lazy code (generators nobody iterates, promises nobody awaits, results the JIT can discard) and timeouts produce numbers for work that never happened.
+8. **Does it count the right cases?** Confirm the figure counts only cases the system could take, under the limits in force. Name what it leaves out and what it assumes (the money available, the period, the share won).
 
 ## Report
 
