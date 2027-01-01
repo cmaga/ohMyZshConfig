@@ -210,7 +210,6 @@ A body the calling skill supplies wins. With none, fill `dependencies/templates/
 | [bb-setup](modes/bb-setup.md) | Bitbucket CLI authentication |
 | [crux](modes/crux.md)         | CRUX code reviews with `cr`  |
 
-## CLI References
+## Other commands
 
-- GitHub: [gh-cli-reference.md](dependencies/docs/gh-cli-reference.md)
-- Bitbucket: [bitbucket-cli-reference.md](dependencies/docs/bitbucket-cli-reference.md)
+For a command this file does not give, read `gh <command> --help` or `bb <command> --help`. Before running one of `bb`'s, read its known traps in [bitbucket-cli-reference.md](dependencies/docs/bitbucket-cli-reference.md).

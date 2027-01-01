@@ -55,7 +55,7 @@ Trigger: "set up jira", or the ticket-provider setup in a Jira project. Claude w
 - Stdin redirected: `< body.md`, else `< /dev/null`. jira-cli reads stdin to its end whenever it is not a terminal.
 - Bash `timeout: 60000`. A healthy write takes under a second; never retry one without the two above.
 
-Remove a label with the `=` form: `--label=-old --label new`. With a space, `-old` parses as a flag and the command hangs even with `--no-input`.
+Remove a label with the `=` form: `--label=-old --label new`. With a space, `-old` parses as a flag and the command hangs even with `--no-input`. jira-cli's own `--help` shows the form that hangs.
 
 jira-cli has no `--no-pager`; use `--plain` and `--no-headers` for parseable output. Flag support differs per command (from `--help` on jira-cli 1.7.0):
 
@@ -66,7 +66,7 @@ jira-cli has no `--no-pager`; use `--plain` and `--no-headers` for parseable out
 | `--raw` | Yes | Yes | Yes | No | No | No | No |
 | `--no-input` | No | No | Yes | Yes | No | Yes | No |
 
-Re-parent an existing issue with `raw epic add EPIC KEY`. The full reference is [jira-cli-reference.md](../dependencies/docs/jira-cli-reference.md).
+Re-parent an existing issue with `raw epic add EPIC KEY`. For any other command or flag, run `ticket.zsh raw <command> --help`.
 
 ## What jira-cli cannot do
 

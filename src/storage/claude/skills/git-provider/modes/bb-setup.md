@@ -38,7 +38,7 @@ Pick a credential type by **who should appear as the actor**:
 | Atlassian API token (scoped) | **Default, for a person's machine.** Acts as the user: PR descriptions, comments, approvals and merges show under their name. Needs no admin. Replaces app passwords. |
 | Workspace/Repo Access Token  | **Shared automation only**, such as a CI job. Acts as a bot user named after the token: every comment, description edit and merge shows under that name, not the person's. Needs workspace or repo admin. |
 
-> **App passwords are deprecated** — no new ones can be created (since 2025-09-09) and existing ones stop working 2026-06-09. Do not use them.
+> **App passwords no longer work.** Use an API token.
 
 Both examples omit `--default`: the parent skill passes `-p <workspace>` on every call, so the machine-wide default never decides which profile acts.
 
@@ -113,7 +113,7 @@ bb branch list -p {workspace} -o json --page-length 1 | jq -r '.[0].name // "(no
 
 Notes:
 - `bb user get` and `bb repo get` both require an explicit arg; don't use them as auth probes.
-- Access tokens (`ATCTT…`, Option B) are not tied to a user, so those profiles have a blank `USER` column in `bb profile list`. API-token and app-password profiles (Option A) show the email/username in `USER`. Both are normal.
+- Access tokens (`ATCTT…`, Option B) are not tied to a user, so those profiles have a blank `USER` column in `bb profile list`. API-token profiles (Option A) show the email/username in `USER`. Both are normal.
 
 If both verify steps succeed, return to the parent skill flow.
 
@@ -126,7 +126,6 @@ If both verify steps succeed, return to the parent skill flow.
 | PR comments, description edits or merges show a robot user, not you    | The profile uses an access token (Option B). Recreate it with Option A.                         |
 | `401` with an `ATATT…` token that works against Jira                   | The token has no Bitbucket scopes — it's a plain/Jira token. Recreate via **"Create API token with scopes"** → select **Bitbucket** (Option A). |
 | `401` on a profile that used to work                                   | The API token expired. Regenerate and `bb profile update {workspace} --password "{new-token}"`. |
-| App-password page warns it's being removed                             | Expected — app passwords are deprecated (gone 2026-06-09). Use Option A (API token with scopes). |
 | `bb user get` works but `bb repo get` fails inside the repo            | Workspace mismatch. The repo's workspace differs from the profile's `--default-workspace`.       |
 | `git push/pull`: `Could not resolve hostname bitbucket.org-{alias}`    | Git transport, not `bb`. The remote uses an SSH host alias missing from `~/.ssh/config`. Point the remote at a defined alias: `git remote set-url origin git@{defined-alias}:{workspace}/{repo}.git`, or add the `Host` block. |
 | `bb` not found after `brew install`                                    | Add Homebrew to PATH or `brew link gildas/tap/bitbucket-cli`.                                    |
