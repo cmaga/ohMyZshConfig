@@ -49,7 +49,7 @@ Trigger: "set up jira", or the ticket-provider setup in a Jira project. Claude w
 
 ## Raw commands
 
-`ticket.zsh raw ...` runs `jira` with this project's config. Every write (`issue create`, `issue edit`, `issue comment add`, `issue worklog add`, `epic create`) needs all three of these, or it can hang a session for hours:
+`ticket.zsh raw ...` runs `jira` with this project's config, and checks no text: file, edit, and comment through `ticket.zsh`'s own commands. Every write (`issue create`, `issue edit`, `issue comment add`, `issue worklog add`, `epic create`) needs all three of these, or it can hang a session for hours:
 
 - `--no-input`, or jira-cli prompts and blocks.
 - Stdin redirected: `< body.md`, else `< /dev/null`. jira-cli reads stdin to its end whenever it is not a terminal.
@@ -73,7 +73,7 @@ Re-parent an existing issue with `raw epic add EPIC KEY`. The full reference is 
 Use REST (`curl -n` against the config's server) for these, and read each one back afterwards:
 
 - **Detach an issue from its epic:** `PUT /rest/api/3/issue/<KEY>` with `{"fields":{"parent":null}}` (204). `epic remove` silently skipped one of six keys, so confirm with a `parent = <EPIC>` query.
-- **Change one sentence of a description:** fetch the ADF from `/rest/api/3/issue/<KEY>?fields=description`, substitute the sentence, and PUT it back. `issue edit -b` re-converts the whole body from markdown and mangles it. `/rest/api/2/issue/<KEY>` shows the description as wiki markup, which reads more easily.
+- **Change one sentence of a description:** fetch the ADF from `/rest/api/3/issue/<KEY>?fields=description`, substitute the sentence, and PUT it back. `issue edit -b` re-converts the whole body from markdown, so replace a whole description with `ticket.zsh edit`, which checks what was stored. `/rest/api/2/issue/<KEY>` shows the description as wiki markup, which reads more easily.
 - **Close as Won't Do** where no transition offers it: `issue move <KEY> Done`, then PUT `{"fields":{"resolution":{"name":"Won't Do"}}}`.
 - **Link A blocks B:** `POST /rest/api/3/issueLink` with `{"type":{"name":"Blocks"},"inwardIssue":{"key":"A"},"outwardIssue":{"key":"B"}}`. The inward issue is the blocker, the reverse of what the names suggest.
 

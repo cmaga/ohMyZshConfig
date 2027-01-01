@@ -21,7 +21,10 @@
 #   ticket column KEY                   the column the ticket is in: a name `columns` prints, else the tracker's own value
 #   ticket move KEY COLUMN              move to that column and read the ticket back; exit 1 unless it landed there; posts nothing
 #   ticket comment KEY BODY             add a comment
+#   ticket edit KEY BODY                replace the ticket's description
 #   ticket create TITLE BODY [--parent KEY] [--type TYPE]   file a ticket; prints its key
+#                                       on jira, create, edit and comment read the text back, split any blocks jira-cli
+#                                       joined, and exit 1 when what is stored still differs from BODY
 #   ticket template                     the project's ticket template, the shape every filed ticket's body takes; exit 1 when it has none
 #   ticket link KEY OTHER               relate two tickets
 #   ticket attach KEY FILE              attach a file; exit 3 where the provider has no attachments
@@ -81,6 +84,21 @@ holder() { # ASSIGNEE: print none, me, or the assignee
 # bdei prints a plain array, or {"items": [...]} when it pages
 ROWS='(if type == "array" then . else .items end)'
 
+jira_stored() { # PATH FIELD WRAP BODY-FILE: read the text stored at the REST path's FIELD, split what jira-cli joined, and die when it still differs from the body
+  local url="${$(conf .jira.server)%/}/rest/api/2/$1" now fixed why
+  now=$(curl -sf -n --max-time 30 $url | jq -r "$2 // empty") || die "could not read the text back from $url"
+  fixed=$(print -r -- $now | python3 -I $here/jira_text.py split $4) || die "could not check the text at $url"
+  if [[ $fixed != $now ]]; then
+    jq -n --arg t "$fixed" "$3" | curl -sf -n --max-time 30 -o /dev/null -X PUT -H 'Content-Type: application/json' --data @- $url || die "the text at $url has joined lines, and repairing it failed"
+    now=$(curl -sf -n --max-time 30 $url | jq -r "$2 // empty") || die "could not read the text back from $url"
+  fi
+  why=$(print -r -- $now | python3 -I $here/jira_text.py check $4 2>&1) || die "the text stored at $url differs from what was sent: $why"
+}
+
+spaced() { # BODY-FILE: REPLY is a copy of it with a blank line above each list, without which jira-cli stores the list as text
+  REPLY=$(mktemp); python3 -I $here/jira_text.py spaced $1 > $REPLY || die "could not read $1"
+}
+
 # ---- jira: jira-cli through the ~/.local/bin/jira shim, which finds jira-cli.yml by walking up
 jira_() {
   local key=$(conf .jira.projectKey) a f
@@ -102,12 +120,24 @@ jira_() {
       column_of $3
       jira issue move $2 "$(jq -r '.transition // .name' <<< $REPLY)" >/dev/null || exit 1
       landed $2 $3 "$(jira_ column $2)" ;;
-    comment) body $3; jira issue comment add $2 --no-input < $REPLY ;;
+    comment)
+      body $3; spaced $REPLY; f=$REPLY
+      jira issue comment add $2 --no-input < $f || exit 1
+      a=$(curl -sf -n --max-time 30 "${$(conf .jira.server)%/}/rest/api/2/issue/$2/comment?orderBy=-created&maxResults=1" | jq -r '.comments[0].id // empty')
+      [[ -n $a ]] || die "could not read the comment back from $2"
+      jira_stored issue/$2/comment/$a .body '{body: $t}' $f ;;
+    edit)
+      body $3; spaced $REPLY; f=$REPLY
+      jira issue edit $2 -b "$(<$f)" --no-input || exit 1
+      jira_stored issue/$2 .fields.description '{fields: {description: $t}}' $f ;;
     create)
-      local title=$2 type=Task; body $3; f=$REPLY; shift 3
+      local title=$2 type=Task; body $3; spaced $REPLY; f=$REPLY; shift 3
       local -a extra=()
       while (( $# )); do case $1 in --parent) extra+=(-P $2); shift 2 ;; --type) type=$2; shift 2 ;; *) die "create: unknown $1" ;; esac; done
-      jira issue create -p $key -t $type -s $title $labels $extra --no-input < $f | grep -oE '[A-Z][A-Z0-9]+-[0-9]+' | tail -1 ;;
+      a=$(jira issue create -p $key -t $type -s $title $labels $extra --no-input < $f | grep -oE '[A-Z][A-Z0-9]+-[0-9]+' | tail -1)
+      [[ -n $a ]] || die "no ticket was filed"
+      print -- $a  # filed from here on, so its key goes out even when its text needs a look
+      jira_stored issue/$a .fields.description '{fields: {description: $t}}' $f ;;
     link) jira issue link $2 $3 Relates ;;
     attach)
       local api=3; [[ $(conf .jira.installationType) == cloud ]] || api=2
@@ -208,6 +238,7 @@ taskei_() {
       [[ $st == closed ]] && { bdei close $2 >/dev/null || exit 1; }
       landed $2 $3 "$(taskei_ column $2)" ;;
     comment) body $3; bdei comment $2 --file $REPLY ;;
+    edit) print -u2 -- "ticket: edit a taskei description with builder-mcp's TaskeiUpdateTask"; exit 3 ;;
     create)
       local title=$2 type=task; body $3; f=$REPLY; shift 3
       local -a extra=(${(f)"$(jq -r '.taskei.labels[]? | "--labels=" + .' $cfg)"})

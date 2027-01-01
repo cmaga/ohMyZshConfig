@@ -48,11 +48,14 @@ No config means the project was never set up: stop and run setup in the provider
 | Move it | `$T move KEY COLUMN`, `COLUMN` a name `$T columns` prints; it reads the ticket back and exits 1 unless it landed there |
 | Comment | `$T comment KEY BODY` |
 | File one | `$T template` first, then `$T create "TITLE" BODY [--parent KEY] [--type TYPE]`, which prints the new key |
+| Replace a description | `$T edit KEY BODY`; exit 3 means the provider has none |
 | Relate two | `$T link KEY OTHER` |
 | Attach a file | `$T attach KEY FILE`; exit 3 means the provider has none |
 | Link to it | `$T url KEY` |
 
 When `$T template` prints a template (`.claude/ticket-provider/ticket-template.md`), write the title and body in its shape, every section it marks required filled. Keep a ticket problem- and outcome-oriented: enough context that anyone can tell what needs doing, with the implementation left to whoever does it unless the user chose one. Relate tickets with `link`; a key in a description does not relate them.
+
+On jira, `create`, `edit`, and `comment` read the text back and repair lines jira-cli joined. When one prints that the stored text differs from what was sent, the ticket or comment exists: read it, tell the user what is wrong, and never file it again.
 
 ## Modes
 
