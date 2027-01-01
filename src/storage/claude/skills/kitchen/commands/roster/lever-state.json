@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-19",
+  "updated": "2027-01-01",
   "accounts": {
     "personal": {
       "config_dirs": [
@@ -77,21 +77,21 @@
     },
     "code": {
       "model": {
-        "personal": "sonnet[1m]",
-        "work": "sonnet[1m]",
-        "ms": "sonnet[1m]",
-        "amazon": "sonnet[1m]"
+        "personal": "opus",
+        "work": "opus",
+        "ms": "opus",
+        "amazon": "opus"
       },
       "effort": {
-        "personal": "xhigh",
-        "work": "xhigh",
-        "ms": "xhigh",
-        "amazon": "xhigh"
+        "personal": "medium",
+        "work": "medium",
+        "ms": "medium",
+        "amazon": "medium"
       },
       "agents": [
         "worker-agent"
       ],
-      "note": "2026-10-30 by user decision: personal back on sonnet, so the kitchen's evals run the setup in use; ms back on sonnet 2026-11-18 by user decision, off deepseek-flash (2026-10-21, for high volume): sonnet scores about 37 points higher on Terminal-Bench 4.0; work on sonnet, level with opus on coding at 0.62x; effort xhigh on every account 2026-11-19 by user decision: since Claude Code 2.1.317 a subagent on another model runs at that model's own effort, so inherit stopped tracking the session's xhigh, and Sonnet 5.5 at high scores 13 points under xhigh on Terminal-Bench 4.0"
+      "note": "2027-01-01 by user decision: every account sonnet/xhigh -> opus/medium, which costs 0.74x against 1.29x and scores 66.2 against 61.6 on Terminal-Bench 4.1, and inside Claude Code ties it at the same cost in 15 minutes against 24; effort is set, never inherit, since inherit runs a subagent at its model's own default, not the session's effort"
     },
     "critical_code": {
       "model": {
@@ -113,15 +113,15 @@
         "personal": "sonnet[1m]",
         "work": "sonnet[1m]",
         "ms": "sonnet[1m]",
-        "amazon": "sonnet[1m]"
+        "amazon": "opus"
       },
       "effort": {
         "personal": "medium",
         "work": "medium",
         "ms": "medium",
-        "amazon": "xhigh"
+        "amazon": "low"
       },
-      "note": "2026-11-18: the explore role, which was research_fanout_model; amazon on xhigh by user decision 2026-11-18"
+      "note": "2026-11-18: the explore role, which was research_fanout_model; amazon on opus/low 2027-01-01 by user decision (sonnet/xhigh since 2026-11-18), since speed matters more than tokens there: inside Claude Code it takes 13 minutes a coding task against 24, at the same score"
     },
     "other_family": {
       "model": {
@@ -144,7 +144,7 @@
     "general": {
       "model": {
         "personal": "opus",
-        "work": "sonnet[1m]",
+        "work": "opus",
         "ms": "opus",
         "amazon": "opus"
       },
@@ -154,7 +154,7 @@
         "ms": "xhigh",
         "amazon": "xhigh"
       },
-      "note": "2026-11-18: every role no other type covers, which was parent_fanout_model; work stepped opus->sonnet 2026-10-21"
+      "note": "2026-11-18: every role no other type covers, which was parent_fanout_model; work back on opus 2027-01-01 by user decision (sonnet since 2026-10-21)"
     }
   }
 }
