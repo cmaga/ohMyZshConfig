@@ -21,11 +21,10 @@ Last updated: 2026-11-18 · Method updated: 2026-11-18
 > DeepSeek figures are its own bill at max effort and draw nothing on the Claude limit; its
 > list prices per 1M are flash $0.30/$1.20 and pro $1.32/$3.96 at peak, halved off-peak.
 > Ratios are not additive points.
-> Aliases bound (Claude Code 2.1.327): opus=Opus 5.5 ($4/$20, cache read $0.20; default
-> effort medium, and top-level effortLevel does not reach it, so it needs a modelSettings
-> key), fable=Fable 5.2 ($8/$40, cache read $0.20; default effort medium), sonnet=Sonnet 5.5
-> [1m] via the remap below ($2/$10, cache read $0.10), haiku=Haiku 5.5 ($0.10/$0.50 up to a
-> 100K-token prompt, $0.50/$2.50 beyond; default effort medium);
+> An alias moves to the newest version of its model as soon as Claude Code ships it, so the
+> figures here are for these versions until the next refresh: opus=Opus 5.5 ($4/$20, cache
+> read $0.20), fable=Fable 5.2 ($8/$40, cache read $0.20), sonnet=Sonnet 5.5 ($2/$10, cache
+> read $0.10), haiku=Haiku 5.5 ($0.10/$0.50 up to a 100K-token prompt, $0.50/$2.50 beyond);
 > deepseek-flash=DeepSeek-V4.1-Flash-1017, deepseek-v4-pro=DeepSeek-V4-Pro-0813.
 
 > Perf: Terminal-Bench 4.0, agentic coding, independently run — Artificial Analysis at the
@@ -34,11 +33,9 @@ Last updated: 2026-11-18 · Method updated: 2026-11-18
 > composite puts Fable 5.2 at high (62) above Opus 5.5 at max (59), where Terminal-Bench
 > puts them level at 59.6.
 
-> **Sonnet is `sonnet[1m]`.** A bare `sonnet` agent under an Opus parent gets the 200k
-> window, and Sonnet agents on large inputs died of it. Frontmatter takes the suffix;
-> per-dispatch `model` opts cannot, so `levers.py` passes `sonnet` and the settings
-> remap `ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5[1m]` binds the alias to Sonnet 5.5
-> with 1M (probed 2026-10-04, 2.1.289); re-point it in `06-deploy-claude.zsh` when a new Sonnet ships.
+> **`sonnet` and `sonnet[1m]` are the same model and window.** Sonnet has the 1M window without
+> the suffix, as a subagent of an Opus session and through the proxy too (probed 2027-01-01,
+> 2.1.358). Pin no version in `ANTHROPIC_DEFAULT_SONNET_MODEL`: it stops the alias from moving.
 
 > **Behind the claude-proxy (`oc`), two defaults change.** Claude Code turns MCP tool search
 > off for a non-Anthropic base URL, which put 48k tokens of MCP tool schemas into every
@@ -60,7 +57,7 @@ Last updated: 2026-11-18 · Method updated: 2026-11-18
 | # | Lever | Where | Options | Cost (x opus/high, per unit work) | Perf (TB 4.0) | Impact (0-100) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Session model | `/model`, `--model`, `ANTHROPIC_MODEL` (live) | fable<br>opus<br>sonnet[1m]<br>haiku | at high:<br>fable 2.62x<br>opus 1.00x<br>sonnet 0.47x<br>haiku 0.23x | at high:<br>fable 59.6 (65.2)<br>opus 56.6 (65.2)<br>sonnet 43.9 (64.1)<br>haiku 21.7 (36.4) | 100 |
-| 2 | Session effort | `/effort` or the `/model` picker (live, hand-set; saves per model under `modelSettings` in user settings — a top-level `effortLevel` there does not reach Opus 5.5, and `max` is never saved), `--effort`, `CLAUDE_CODE_EFFORT_LEVEL` | max<br>xhigh<br>high<br>medium<br>low | max 2.90x<br>xhigh 1.75x<br>high 1.00x<br>medium 0.71x<br>low 0.28x<br>(Opus 5.5) | max 59.6<br>xhigh 59.6<br>high 56.6<br>medium 52.5<br>low 31.3<br>(Opus 5.5) | 50 |
+| 2 | Session effort | `/effort` or the `/model` picker (live, hand-set; saves per model under `modelSettings` in user settings; `max` is never saved; `oc` passes xhigh for a model with no saved level, since user settings' top-level `effortLevel` does not reach current models), `--effort`, `CLAUDE_CODE_EFFORT_LEVEL` | max<br>xhigh<br>high<br>medium<br>low | max 2.90x<br>xhigh 1.75x<br>high 1.00x<br>medium 0.71x<br>low 0.28x<br>(Opus 5.5) | max 59.6<br>xhigh 59.6<br>high 56.6<br>medium 52.5<br>low 31.3<br>(Opus 5.5) | 50 |
 | 3 | Advisor model | `advisorModel` in `~/.claude/settings.json` (unset), `/advisor`, `--advisor` (live). Off entirely under `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` | off<br>fable<br>opus<br>sonnet | Per call, the advisor's rate on the full transcript, uncached; nothing between calls. Must rank at or above the model it advises, or it is not attached: an Opus 5.5 session takes only opus or fable. Subagents inherit it and pass the same check, so DeepSeek agents never get it. Anthropic API only, so it passes the proxy only on Claude routes | as row 1 | 35 (est.) |
 
 Types: `lever-state.json` `types`, a model and an effort per account for each; the Subagents table in SKILL.md maps every role to one. A type's cost and score depend on its model and effort together:

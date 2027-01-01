@@ -35,7 +35,7 @@
     "session_effort": {
       "value": "xhigh",
       "kind": "runtime",
-      "native": "~/.claude/settings.json modelSettings[\"claude-opus-5-5\"].effortLevel (top-level effortLevel no longer applies to Opus 5.5; it still covers Fable 5.1 and Opus 5)"
+      "native": "the level saved for the model in ~/.claude/settings.json modelSettings, else the xhigh that oc passes"
     },
     "advisor_model": {
       "value": "off",

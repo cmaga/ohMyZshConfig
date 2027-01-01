@@ -324,13 +324,8 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
     # clutters the screen, and the order's `step` field is the resumption state. The
     # CLAUDE_CODE_ENABLE_TODO_TOOLS env var that once restored them is deleted, and so is
     # DISABLE_GROWTHBOOK, which forced every feature flag to its compiled default.
-    # ANTHROPIC_DEFAULT_SONNET_MODEL binds the `sonnet` alias to the 1M window,
-    # so a per-call Agent `model: "sonnet"` (an enum with no [1m] form) gets it
-    # too; a bare alias gets 200k under an Opus parent, and large-input Sonnet
-    # agents died of it. Probed 2.1.283 on 2026-09-27: init model and subagent
-    # modelUsage both read claude-sonnet-5[1m], contextWindow 1000000; `sonnet[1m]`
-    # under the remap resolves the same, with no double suffix. Re-pointed to
-    # Sonnet 5.5 and re-probed on 2.1.289, 2026-10-04: claude-sonnet-5-5[1m], 1000000.
+    # ANTHROPIC_DEFAULT_SONNET_MODEL is deleted: earlier deploys pinned the `sonnet` alias to
+    # one version for its 1M window, which it now has unpinned, and the pin held it back.
     # The mcp__claude_ai_Notion and Google_Drive denies drop unused connectors' tools from
     # every session and subagent: ~57K of a 109K-token prefix (measured 2026-09-27).
     # Idempotent: same keys overwritten with same values on re-deploy.
@@ -341,9 +336,9 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
         print_status "info" "Setting BashTool timeout env vars and tool denies..."
         jq --arg statusline "bash $STATUSLINE_DEST" '.env = ((.env // {}) + {
                 "BASH_DEFAULT_TIMEOUT_MS":"600000",
-                "BASH_MAX_TIMEOUT_MS":"3600000",
-                "ANTHROPIC_DEFAULT_SONNET_MODEL":"claude-sonnet-5-5[1m]"
+                "BASH_MAX_TIMEOUT_MS":"3600000"
             }) | del(.env.DISABLE_GROWTHBOOK, .env.CLAUDE_CODE_ENABLE_TODO_TOOLS,
+                     .env.ANTHROPIC_DEFAULT_SONNET_MODEL,
                      .env.CLAUDE_CODE_ENABLE_TELEMETRY, .env.OTEL_METRICS_EXPORTER,
                      .env.OTEL_EXPORTER_OTLP_PROTOCOL, .env.OTEL_EXPORTER_OTLP_ENDPOINT,
                      .env.OTEL_METRIC_EXPORT_INTERVAL)
@@ -353,7 +348,7 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
             "$SETTINGS_DEST" > "${SETTINGS_DEST}.tmp" \
             && mv "${SETTINGS_DEST}.tmp" "$SETTINGS_DEST" \
             || error "Failed to merge env vars into settings.json"
-        print_status "success" "BashTool timeouts set (default=10m, max=60m), sonnet alias bound to 1M, Notion, Google Drive and task-list tools denied, status line set"
+        print_status "success" "BashTool timeouts set (default=10m, max=60m), Notion, Google Drive and task-list tools denied, status line set"
     else
         print_status "warning" "jq not found — skipping env merge"
     fi
@@ -380,6 +375,30 @@ if [ -d "$CLAUDE_CONFIG_SOURCE" ]; then
         fi
     }
     remove_jcodemunch_mcp "$HOME/.claude.json" "$HOME/.claude.json"
+
+    # frontend-design is Anthropic's plugin, which its marketplace keeps up to date.
+    # The company accounts share ~/.claude/plugins and settings.json, so one install serves all.
+    install_frontend_design() {
+        local plugin="frontend-design@claude-plugins-official"
+        local installed="$CLAUDE_DIR/plugins/installed_plugins.json"
+        if ! grep -qF "\"$plugin\"" "$installed" 2>/dev/null; then
+            command_exists claude || { print_status "warning" "Claude CLI not found, so $plugin is not installed"; return 0; }
+            env -u CLAUDE_CONFIG_DIR claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1 || true
+            if ! env -u CLAUDE_CONFIG_DIR claude plugin install "$plugin" >/dev/null 2>&1 < /dev/null; then
+                print_status "warning" "Could not install $plugin; run: claude plugin install $plugin"
+                return 0
+            fi
+            print_status "success" "Installed plugin $plugin"
+        fi
+        # TEMPORARY, added 2027-01-01: removes the copy of the skill earlier deploys made, now
+        # that the plugin replaces it. Delete these lines once every machine has deployed past
+        # it (around 2027-02-01).
+        if [ -d "$CLAUDE_SKILLS_DEST/frontend-design" ]; then
+            rm -rf "${CLAUDE_SKILLS_DEST:?}/frontend-design"
+            print_status "success" "Removed the old frontend-design skill, which the plugin replaces"
+        fi
+    }
+    install_frontend_design
 
     # TEMPORARY, added 2026-11-15: the kitchen's three-mode redesign changed its
     # order book. This brings a book written before it in line: each project gets
@@ -473,7 +492,7 @@ echo "  - Agents: $CLAUDE_AGENTS_DEST"
 echo "  - Hook scripts: $CLAUDE_DIR/hooks/"
 echo "  - Status line: $CLAUDE_DIR/statusline-command.sh (statusLine in $SETTINGS_DEST)"
 echo "  - Hooks: $SETTINGS_DEST (merged)"
-echo "  - BashTool timeouts, sonnet 1M alias env, tool denies: $SETTINGS_DEST (env)"
+echo "  - BashTool timeouts, tool denies: $SETTINGS_DEST (env)"
 (( ${#COMPANIES} )) && echo "  - Company accounts: ~/.claude-{${(j:,:)COMPANIES}} (config linked from $CLAUDE_DIR)"
 
 print_status "success" "Claude Code deployment complete!"

@@ -645,7 +645,6 @@ Unverified:
 - **Restarting the expo kills in-flight sessions.** They share its process group, and a non-interactive shell cannot give them their own. Each restart counts toward the three-strike park.
 - **Only while this Mac is awake.**
 - **Lessons filed under `## Skill: dev-workflow`** in auto memory now belong to the kitchen. Only `/memory-review` moves them.
-- `kitchen/commands/roster/temp/lever-state.json`, a saved lever preset, still names dev-workflow steps. It was left as saved.
 - Under Git Bash, `ps` cannot list processes, so `order claim` records no process and a claimed order is not released when its session ends; the scheduler runs only on macOS, where this does not arise.
 
 ## Open

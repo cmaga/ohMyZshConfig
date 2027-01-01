@@ -100,7 +100,11 @@ oc() {
   else
     print -u2 "oc: claude-proxy is not up; starting without it (DeepSeek models will not resolve)"
   fi
-  env $via_proxy $account claude --dangerously-skip-permissions "$@"
+  # Claude Code saves effort per model version and ignores a user-level default, so a new
+  # version would start at medium. --settings outranks the saved levels, so it carries them too.
+  local effort='{"effortLevel":"xhigh"}' saved
+  saved=$(jq -c '{effortLevel: "xhigh", modelSettings: ((.modelSettings // {}) | map_values(select(.effortLevel) | {effortLevel}))}' ~/.claude/settings.json 2>/dev/null) && [[ -n $saved ]] && effort=$saved
+  env $via_proxy $account claude --dangerously-skip-permissions --settings "$effort" "$@"
 }
 
 # oc with Remote Control, which Claude Code allows only on a direct connection, so
