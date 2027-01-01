@@ -1,6 +1,6 @@
 # Contract
 
-Write the tests before the code is handed off, as a contract between the session that decides what the code must do and the agent that writes it. A coder talks itself out of anything it can argue with; it cannot argue with a test it may not edit. Every recipe that ships code runs this before its code delegate starts, a `bespoke` step that hands off code included. Prototype, investigation, the forensics recipes, eval, multi-phase-plan, and change-a-skill ship no code or hand none to a delegate, and skip it.
+Write the tests before the code, as a contract between the session that decides what the code must do and the agent that writes it. A coder talks itself out of anything it can argue with; it cannot argue with a test it may not edit. Every recipe that ships code runs this before its code is written, a `bespoke` step that writes code included. Prototype, investigation, the forensics recipes, eval, multi-phase-plan, and change-a-skill skip it.
 
 ## Who writes it
 
@@ -45,8 +45,10 @@ Only a contract commit may touch a contract file. `bash ~/.claude/skills/kitchen
 
 ## The coder's side
 
-- The code delegate's brief carries the contract files and the `Contract-Run` command. It does not carry the done-when or how the verify session will drive the app: those stay the check the coder never saw.
-- The coder runs the contract as often as it likes, keeps no tests of its own, and challenges a test it believes wrong in its report instead of editing it.
-- A challenge you accept goes back to the contract author as a correction. The coder never makes a contract commit.
+The coder is a delegate or the session itself, per Who writes the code in SKILL.md. A session that codes still briefs a separate contract author.
+
+- A code delegate's brief carries the contract files and the `Contract-Run` command. It does not carry the done-when or how the verify session will drive the app: those stay the check the coder never saw.
+- The coder runs the contract as often as it likes, keeps no tests of its own, and challenges a test it believes wrong instead of editing it, a delegate in its report.
+- A challenge that holds goes back to the contract author as a correction. The coder never makes a contract commit.
 
 **Report:** each contract test with the line it pins and how it failed before the code (the reported symptom for a bug, the rejecting check's error on the base branch for an unwritable fix, the not-implemented error for a feature), and each place no test was cheap with what stands in for it.

@@ -3,7 +3,7 @@
 ## What this source contains
 
 - Commit history (messages, dates, authors, diffs)
-- PR descriptions, review comments, and discussion threads (via `gh`)
+- PR descriptions, review comments, and discussion threads (through the `git-provider` skill)
 - Inline code comments, TODOs, FIXMEs, deprecation notes
 - High-level designs in the `Designs` folder the project rules name (`kitchen.zsh rules`), where the code wins when a design disagrees with it, and any ADRs (architectural decision records) the repo keeps
 - Tests, whose names and assertions often encode the edge cases that motivated a change

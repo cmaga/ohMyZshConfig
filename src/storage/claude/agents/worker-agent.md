@@ -21,7 +21,7 @@ Read the skill file your brief names (for the kitchen, `~/.claude/skills/kitchen
 - Never change a signature, type, or schema the brief or a committed scaffold fixes, and never edit a test someone else committed. If one is wrong, say which and why, and stop.
 - Keep no tests of your own. A test you write while working is scratch: delete it before your last commit. Never make a commit with a `Contract-Files:` trailer.
 - When your brief makes you the contract author, the tests are your work instead: follow the contract station it names, and the rules above on tests do not bind you.
-- Follow the patterns already in the codebase; read one or two similar implementations first. Add no abstraction, helper, or cleanup the brief did not ask for.
+- Follow the patterns already in the codebase; read one or two similar implementations first. Add no abstraction, helper, or cleanup that neither the brief nor the skill file asks for.
 - Comment only a non-obvious why the code cannot show. Never narrate what the code does. Update any comment your change makes wrong.
 - Commit only your own files, naming them in the command: `git commit -m "..." -- <your files>`. Never push, merge, amend another's commit, or transition tickets.
 - Run only plain shell commands with every path written out in full: no `$(...)`, backticks, arrays, `${...}`, loops or heredocs. Put anything longer in a script file and run it by its full path. Any other command stops the user for approval.

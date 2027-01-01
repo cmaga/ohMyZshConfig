@@ -4,7 +4,7 @@ import process from "node:process";
 
 const RULE =
 	"Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.";
-const LANES = /Ten lanes on `[^`<>]+` at the PR head/;
+const REGRESSION = /^Regression against trunk\. /;
 const SUB_BLOCKS = [
 	"Phase check.",
 	"Files.",
@@ -395,6 +395,7 @@ const prSections = programIndex === -1 || closeIndex === -1 ? [] : sections.slic
 if (prSections.length === 0) fail(1, "no PR sections between Program checklist and Close the program");
 
 const report = [];
+let regressions = 0;
 for (const pr of prSections) {
 	const heads = [];
 	for (const l of pr.body) {
@@ -424,14 +425,12 @@ for (const pr of prSections) {
 
 	const live = block("Verify, live.");
 	if (live) {
-		if (!LANES.test(live.rest)) fail(live.n, `${pr.title}: Verify, live lacks "Ten lanes on \`<verify role model>\` at the PR head" with the model filled in`);
-		const lanes = boxes(live.lines).map((b) => ({ ...b, m: b.text.match(/^Lane (\d+)\. /) }));
-		const numbers = lanes.filter((b) => b.m).map((b) => Number(b.m[1])).sort((a, b) => a - b);
-		if (numbers.join(",") !== "1,2,3,4,5,6,7,8,9,10") fail(live.n, `${pr.title}: lanes are [${numbers.join(",")}], expected 1 to 10`);
-		for (const lane of lanes) {
-			if (!lane.m) fail(lane.n, `${pr.title}: live box is not a lane`);
-			else if (!/Save `[^`]+`/.test(lane.text)) fail(lane.n, `${pr.title}: lane ${lane.m[1]} names no screenshot`);
-			else if (!lane.text.includes("Pass when")) fail(lane.n, `${pr.title}: lane ${lane.m[1]} has no pass predicate`);
+		const scenarios = boxes(live.lines);
+		if (scenarios.length === 0) fail(live.n, `${pr.title}: Verify, live. has no box`);
+		for (const s of scenarios) {
+			if (REGRESSION.test(s.text)) regressions++;
+			if (!/Save `[^`]+`/.test(s.text)) fail(s.n, `${pr.title}: live scenario names no screenshot`);
+			if (!s.text.includes("Pass when")) fail(s.n, `${pr.title}: live scenario has no pass predicate`);
 		}
 	}
 
@@ -459,6 +458,8 @@ for (const pr of prSections) {
 	const cells = SUB_BLOCKS.filter((s) => s !== "Phase check.").map((s) => `${s.replace(/[ ,.]+/g, "-").replace(/-$/, "").toLowerCase()}=${counts[s] ?? 0}`);
 	report.push(`${pr.title}  boxes=${total}  ${cells.join(" ")}`);
 }
+
+if (prSections.length && regressions === 0) fail(prSections[0].n, 'no live scenario opens with "Regression against trunk."');
 
 if (closeIndex !== -1) {
 	const tail = sections.slice(closeIndex + 1);

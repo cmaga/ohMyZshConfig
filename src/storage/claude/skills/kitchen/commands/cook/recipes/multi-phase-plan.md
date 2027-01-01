@@ -14,9 +14,9 @@ Contents: steps 1 to 7, Verification, Verify skill, the plan skeleton.
 6. Run `node ~/.claude/skills/kitchen/commands/cook/scripts/check-plan.mjs <plan.md>` and fix every line it prints (the [encode lessons in structure](../../../dependencies/principles/encode-lessons-in-structure.md) principle).
 7. Hand back. Post the plan path and the script's output. With an order, the user's agreement at intake was the go: run the plan's Set the phases boxes, which give the order the recipe that builds every phase, then follow that recipe in this session. The plan never goes on the ticket. A design call a phase leaves open goes to the [chef's table](../stations/chefs-table.md) when it comes up.
 
-**Verification.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked (the [prove it works](../../../dependencies/principles/prove-it-works.md) principle). That sentence is the verification rule. Every verification block opens with it. The live block is mandatory. Ten lanes at the PR head drive the real surface through the project's verify skill, per the [swarm](../stations/swarm.md) station, on the verify role. Each lane is one box with a concrete scenario, the screenshot it saves, and its pass predicate. One lane is the **Regression lane against trunk.** It runs the same load-bearing scenario on trunk and head. If trunk does not have the feature, the lane records that fact and gates the behavior the diff adds plus the end state the user waits for instead of inventing a trunk result. The perf gate is dual-sided. Trunk and head must both produce the named metric. If trunk lacks the feature, also isolate the work the diff adds and set an absolute budget for that work plus the end-to-end state the user waits for. Do not claim a ratio between unlike scenarios. The perf block names the metric, the interleaved probe, the trunk baseline measured first, and the rule with the number that fails. A PR that changes an interaction is review-gated. The user reviews it with screenshots and a video before merge, so the order carries `review=true`. A PR that changes no interaction writes `**Review gate.** None. <PR id> is not review-gated.` and no boxes under it.
+**Verification.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked (the [prove it works](../../../dependencies/principles/prove-it-works.md) principle). That sentence is the verification rule. Every verification block opens with it. The live block is mandatory: one box per behavior the phase changes or could break, each with a concrete scenario, the screenshot it saves, and its pass predicate. Once every phase is built, one fresh session on the verify role, which wrote none of it, drives every phase's boxes on the finished change, before any PR opens. At least one box in the plan is a **Regression against trunk.** It runs the same load-bearing scenario on trunk and head. If trunk does not have the feature, the session records that fact and gates the behavior the diff adds plus the end state the user waits for instead of inventing a trunk result. The perf gate is dual-sided. Trunk and head must both produce the named metric. If trunk lacks the feature, also isolate the work the diff adds and set an absolute budget for that work plus the end-to-end state the user waits for. Do not claim a ratio between unlike scenarios. The perf block names the metric, the interleaved probe, the trunk baseline measured first, and the rule with the number that fails. A PR that changes an interaction is review-gated. The user reviews it with screenshots and a video before merge, so the order carries `review=true`. A PR that changes no interaction writes `**Review gate.** None. <PR id> is not review-gated.` and no boxes under it.
 
-**Verify skill.** Each lane drives the surface through the project's verify skill (`.claude/skills/verify*`), else the `run` skill. Browsers go through Playwright MCP. A PR that touches two surfaces gets lanes on both. A surface the verify skill cannot drive is a risk in Appendix C, and its live block still names how each lane drives it.
+**Verify skill.** The verify session drives the surface through the project's verify skill (`.claude/skills/verify*`), else the `run` skill. Browsers go through Playwright MCP. A phase that touches two surfaces gets scenarios on both. A surface the verify skill cannot drive is a risk in Appendix C, and its live block still names how to drive it.
 
 ````markdown
 # <Program> plan
@@ -52,19 +52,19 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 ### Verdict and merge, for every PR
 
-- [ ] Every phase section's Verify blocks are the order's done-when. The quality gate runs them at the PR head, the live lanes in parallel per the swarm station, by agents that did not write the code.
-- [ ] A full set of lanes runs once, at the code-ready head. Another full set runs only for new behavior, a redesign, or a large new diff. A rebase, a merge-conflict resolution, or a minor fix gets a single verifier at the new head, and a wording-only change gets none. Two or more audit lanes, each with its own focus, read the diff and the receipts and distrust the PR body.
-- [ ] Block a PR only for a problem a run shows at its head, or a doc line the PR made wrong. A failure on trunk behavior in a lane marked `Regression lane against trunk.` is recorded against trunk and does not block the PR. A new head gets a fresh verdict, except for results that stay valid under the patch-id rule of the kitchen skill's merge recipe.
+- [ ] Every phase section's Verify blocks are the order's done-when. One fresh session that did not write the code verifies all of them once, on the finished change, as the quality gate's verify, before any PR opens.
+- [ ] After a fix, only what the fix touched is rechecked, per Rechecking a fix in the kitchen skill's `taste` command.
+- [ ] Block a PR only for a problem a run shows at its head, or a doc line the PR made wrong. A failure on trunk behavior in a scenario marked `Regression against trunk.` is recorded against trunk and does not block the PR. A new head gets a fresh verdict, except for results that stay valid under the patch-id rule of the kitchen skill's merge recipe.
 - [ ] <Who merges. Each PR merges once the verdict is clean at its head and its phase's check passes, or waits for the user's approval when review-gated.>
 
-### Boot recipe, for every live lane
+### Boot recipe, for the verify session
 
-Each live lane runs in its own worktree at the PR head. Drive through the project's verify skill.
+Drive through the project's verify skill, in the worktree that holds the finished change.
 
-- [ ] `git fetch origin <head-branch> && git checkout <head SHA>`.
-- [ ] <Start the backend and the surface on the lane's own port and data directory, per the verify skill's Launch. Wait for ready.>
+- [ ] `git rev-parse HEAD` prints `<head SHA>`.
+- [ ] <Start the backend and the surface on a port and data directory of their own, per the verify skill's Launch. Wait for ready.>
 - [ ] <Deliver input only through the verify skill's Drive commands. Name the read-only diagnostics.>
-- [ ] Save every screenshot to `<scratchpad>/swarm-<pr-id>/worker-<n>/<slug>.png` and return the paths with the report.
+- [ ] Save every screenshot to `<scratchpad>/<pr-id>/<slug>.png` and return the paths with the report.
 
 ## <Task as a verb phrase> (<PR id>)
 
@@ -88,18 +88,10 @@ Each live lane runs in its own worktree at the PR head. Drive through the projec
 
 - [ ] <Test file and the case it gains.> Run `<command>`.
 
-**Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Ten lanes on `<verify role model>` at the PR head, per the boot recipe.
+**Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. The verify session drives these, per the boot recipe.
 
-- [ ] Lane 1. Regression lane against trunk. Run <the same load-bearing scenario> at trunk and head. If trunk lacks the feature, record that and gate <the behavior the diff adds plus the end state the user waits for>. Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 2. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 3. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 4. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 5. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 6. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 7. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 8. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 9. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
-- [ ] Lane 10. <Scenario.> Save `<slug>.png`. Pass when <predicate>.
+- [ ] Regression against trunk. Run <the same load-bearing scenario> at trunk and head. If trunk lacks the feature, record that and gate <the behavior the diff adds plus the end state the user waits for>. Save `<slug>.png`. Pass when <predicate>.
+- [ ] <Scenario, one box per behavior this phase changes or could break.> Save `<slug>.png`. Pass when <predicate>.
 
 **Verify, perf.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
@@ -110,8 +102,8 @@ Each live lane runs in its own worktree at the PR head. Drive through the projec
 
 **Review gate.** The user reviews before merge.
 
-- [ ] Copy lane <n> screenshots into `<media path>/<pr-id>-review-<slug>.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane. Save it as `<media path>/<pr-id>-review.mp4`.
+- [ ] Copy the scenarios' screenshots into `<media path>/<pr-id>-review-<slug>.png`.
+- [ ] Record a 30 to 60 second video of the change. Save it as `<media path>/<pr-id>-review.mp4`.
 - [ ] Attach the screenshots and the video to the PR. Stop at merge-ready. Wait for the user's approval.
 
 **Merge.**

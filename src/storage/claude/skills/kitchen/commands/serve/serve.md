@@ -7,7 +7,7 @@ A raw ticket is often a placeholder: stale, a duplicate, low value, or written w
 ## Intake Rules
 
 - Do not allow ambiguity: When anything you need is missing or uncertain, ask and investigate rather than guess. Intake is when those kinds of mistakes are most expensive.
-- You can recommend a ticket be dropped but it is **ALWAYS** the users call, not yours.
+- You can recommend a ticket be dropped but it is always the user's call, not yours.
 
 ## Process Steps
 

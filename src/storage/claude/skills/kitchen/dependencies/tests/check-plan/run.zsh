@@ -43,6 +43,28 @@ for entry in $cases; do
 	[[ $rc -ne 0 && "$out" == *"$want"* ]] || check "$name: rc=$rc want [$want] got [$out]"
 done
 
+# A multi-phase plan: the fixture passes, and each edit to it fails with its message.
+# sed edit | message the check must print; an empty message means it must pass
+scratch="$(mktemp -d)"
+edits=(
+	"|"
+	"/Regression against trunk/d|no live scenario opens with"
+	"s/Save .empty.png.\\. //|live scenario names no screenshot"
+	"s/ Pass when the file has only a header\\.//|live scenario has no pass predicate"
+)
+for entry in $edits; do
+	parts=("${(@s:|:)entry}")
+	sed "$parts[1]" "$here/fixtures/multi-phase.md" > "$scratch/plan.md"
+	out="$(node "$script" "$scratch/plan.md" 2>&1)"
+	rc=$?
+	if [[ -z $parts[2] ]]; then
+		[[ $rc -eq 0 ]] || check "multi-phase fixture: rc=$rc output=$out"
+	else
+		[[ $rc -ne 0 && "$out" == *"$parts[2]"* ]] || check "multi-phase [$parts[1]]: rc=$rc want [$parts[2]] got [$out]"
+	fi
+done
+rm -rf "${scratch:?}"
+
 # The multi-phase path must print what it printed before the implementation checks existed.
 legacy="$(mktemp -d)"
 trap 'rm -rf "${legacy:?}"' EXIT

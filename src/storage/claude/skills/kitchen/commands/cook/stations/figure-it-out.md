@@ -6,7 +6,7 @@ When the task matches no recipe, design one. The deliverable before any code is 
 
 ## Start
 
-Read the Principles section of Principles in SKILL.md first.
+Read the Principles section of [SKILL.md](../../../SKILL.md#principles) first.
 
 ## Phase A: Frame
 
